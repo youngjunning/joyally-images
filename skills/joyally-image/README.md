@@ -168,7 +168,7 @@ Run the minimal non-billable suite from the repository root:
 
 ```bash
 python3 -m unittest discover \
-  -s skills/design/joyally-image/tests -p 'test_*.py'
+  -s skills/joyally-image/tests -p 'test_*.py'
 ```
 
 - `test_routing_contract.py` is a **static contract check**: it verifies local-first ordering, the invitation-link prompt, fixed APIYI model, fallback signals, and source-preservation rules.

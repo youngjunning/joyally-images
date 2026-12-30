@@ -164,7 +164,7 @@ eval "$(./scripts/ensure_venv.sh)"
 
 ```bash
 python3 -m unittest discover \
-  -s skills/design/joyally-image/tests -p 'test_*.py'
+  -s skills/joyally-image/tests -p 'test_*.py'
 ```
 
 - `test_routing_contract.py` 是**规则静态检查**：验证本地优先顺序、带邀请链接的提示、固定 APIYI 模型、fallback 信号和原图保护规则。

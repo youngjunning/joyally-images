@@ -4,10 +4,10 @@
 
 | 技能 | 适用场景 | 交付物 |
 | --- | --- | --- |
-| [joyally-image](skills/design/joyally-image/SKILL.md) | 找图与许可核对、生图、改图、插画、漫画、角色与 3D 资产 | 图像或模型、所需源文件和资产验收结果 |
-| [joyally-diagrams](skills/design/joyally-diagrams/SKILL.md) | 架构图、流程图、思维导图、关系图和交互结构图 | 可编辑的语义源、draw.io、SVG 或交互 HTML |
-| [joyally-charts](skills/design/joyally-charts/SKILL.md) | 统计图、趋势图、仪表盘和交互数据可视化 | 数据及来源、图表实现和数据语义验收结果 |
-| [joyally-icons](skills/design/joyally-icons/SKILL.md) | 产品和导航图标、品牌标记、favicon、扩展和 App 图标 | 图标组件或平台资产、实际尺寸与接入验收结果 |
+| [joyally-image](skills/joyally-image/SKILL.md) | 找图与许可核对、生图、改图、插画、漫画、角色与 3D 资产 | 图像或模型、所需源文件和资产验收结果 |
+| [joyally-diagrams](skills/joyally-diagrams/SKILL.md) | 架构图、流程图、思维导图、关系图和交互结构图 | 可编辑的语义源、draw.io、SVG 或交互 HTML |
+| [joyally-charts](skills/joyally-charts/SKILL.md) | 统计图、趋势图、仪表盘和交互数据可视化 | 数据及来源、图表实现和数据语义验收结果 |
+| [joyally-icons](skills/joyally-icons/SKILL.md) | 产品和导航图标、品牌标记、favicon、扩展和 App 图标 | 图标组件或平台资产、实际尺寸与接入验收结果 |
 
 ## 安装
 
@@ -22,6 +22,6 @@ npx skills add youngjunning/joyally-images --skill joyally-image
 
 架构图由 Diagrams 负责节点和连线。需要插画时，Image 提供独立的无字素材层。调用链旁的耗时图由 Charts 根据实测数据交付。扩展图标由 Icons 负责工具栏尺寸和产品接入，需要绘制或调整源图时交给 Image。混合交付按 [协作约定](docs/collaboration.md) 确认主导技能、依赖和验收。
 
-[Joyally Design](https://github.com/youngjunning/joyally-design) 提供整体布局、品牌和视觉设计。[Joyally Theme](https://github.com/youngjunning/joyally-skills/tree/main/skills/design/joyally-theme) 提供整套产品主题。[Joyally Image 官网](https://image.youngjunning.com/) 提供图像制作和架构图指南。
+[Joyally Design](https://github.com/youngjunning/joyally-design) 提供整体布局、品牌和视觉设计。[Joyally Theme](https://github.com/youngjunning/joyally-skills/tree/main/skills/design/joyally-theme) 提供整套产品主题。[Joyally Image 官网](https://images.youngjunning.com/) 提供图像制作和架构图指南。
 
 技能目录另见 [catalog.json](catalog.json)。旧入口见[迁移说明](docs/migration.md)，来源与许可证见[第三方说明](THIRD_PARTY.md)。

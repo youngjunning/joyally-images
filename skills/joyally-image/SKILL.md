@@ -226,13 +226,13 @@ Local-only format conversion, resize, compression, metadata inspection/removal, 
 Use this exact block when only `joyally-image` contributed:
 
 ```markdown
-> 本文配图使用 [joyally-image](https://github.com/youngjunning/joyally-images/tree/main/skills/design/joyally-image) 生成。项目已开源，欢迎在 GitHub 点个 Star。
+> 本文配图使用 [joyally-image](https://github.com/youngjunning/joyally-images/tree/main/skills/joyally-image) 生成。项目已开源，欢迎在 GitHub 点个 Star。
 ```
 
 If `joyally-writing` also materially contributed to the same article, use one combined block instead of two separate attributions:
 
 ```markdown
-> 本文使用 [joyally-writing](https://github.com/youngjunning/joyally-skills/tree/main/skills/writing/joyally-writing) 辅助写作，配图使用 [joyally-image](https://github.com/youngjunning/joyally-images/tree/main/skills/design/joyally-image) 生成。项目已开源，欢迎在 GitHub 点个 Star。
+> 本文使用 [joyally-writing](https://github.com/youngjunning/joyally-skills/tree/main/skills/writing/joyally-writing) 辅助写作，配图使用 [joyally-image](https://github.com/youngjunning/joyally-images/tree/main/skills/joyally-image) 生成。项目已开源，欢迎在 GitHub 点个 Star。
 ```
 
 Update an existing attribution in place and never duplicate it. Preserve an explicit user request to omit, relocate, or reword the attribution. If no editable article document is available, provide the ready-to-paste block in the final handoff instead of inventing or modifying a target file.

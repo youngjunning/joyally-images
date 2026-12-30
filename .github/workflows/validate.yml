@@ -19,14 +19,14 @@ jobs:
         with:
           node-version: '22'
       - run: python3 scripts/validate.py
-      - run: python3 -m pip install -r skills/design/joyally-image/requirements.txt
-      - run: python3 -m unittest discover -s skills/design/joyally-image/scripts -p 'test_*.py'
-      - run: python3 -m unittest discover -s skills/design/joyally-image/tests
-      - run: node --test skills/design/joyally-image/tests/*.mjs
-      - run: python3 skills/design/joyally-diagrams/scripts/validate-diagram-theme.py
-      - run: node skills/design/joyally-diagrams/scripts/joyally-diagram.mjs doctor
-      - run: node skills/design/joyally-charts/scripts/joyally-diagram.mjs doctor
-      - run: node skills/design/joyally-diagrams/scripts/joyally-diagram.mjs validate workflow skills/design/joyally-diagrams/runtime/diagram/examples/agent-tool-call.workflow.json --json
-      - run: node --test skills/design/joyally-diagrams/scripts/test_*.mjs skills/design/joyally-diagrams/tests/*.mjs
-      - run: python3 -m unittest discover -s skills/design/joyally-diagrams/tests
-      - run: python3 skills/design/joyally-diagrams/scripts/test_validate_svg_layout.py
+      - run: python3 -m pip install -r skills/joyally-image/requirements.txt
+      - run: python3 -m unittest discover -s skills/joyally-image/scripts -p 'test_*.py'
+      - run: python3 -m unittest discover -s skills/joyally-image/tests
+      - run: node --test skills/joyally-image/tests/*.mjs
+      - run: python3 skills/joyally-diagrams/scripts/validate-diagram-theme.py
+      - run: node skills/joyally-diagrams/scripts/joyally-diagram.mjs doctor
+      - run: node skills/joyally-charts/scripts/joyally-diagram.mjs doctor
+      - run: node skills/joyally-diagrams/scripts/joyally-diagram.mjs validate workflow skills/joyally-diagrams/runtime/diagram/examples/agent-tool-call.workflow.json --json
+      - run: node --test skills/joyally-diagrams/scripts/test_*.mjs skills/joyally-diagrams/tests/*.mjs
+      - run: python3 -m unittest discover -s skills/joyally-diagrams/tests
+      - run: python3 skills/joyally-diagrams/scripts/test_validate_svg_layout.py

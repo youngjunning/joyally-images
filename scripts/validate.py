@@ -92,8 +92,8 @@ def validate(root=ROOT):
         paths.add(path)
         if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', name):
             errors.append(f'invalid skill name: {name}')
-        if path != f"skills/{item['category']}/{name}":
-            errors.append(f'category/path mismatch: {path}')
+        if path != f'skills/{name}':
+            errors.append(f'skill path mismatch: {path}')
         entry = root / path / 'SKILL.md'
         if not entry.is_file():
             errors.append(f'missing entry: {entry}')
@@ -116,14 +116,14 @@ def validate(root=ROOT):
             local = (entry.parent / unquote(target.split('#')[0])).resolve()
             if not local.exists():
                 errors.append(f'broken entry link: {path}: {target}')
-    found = {str(p.parent.relative_to(root)) for p in (root / 'skills').glob('*/*/SKILL.md')}
+    found = {str(p.parent.relative_to(root)) for p in (root / 'skills').glob('*/SKILL.md')}
     if paths != found:
         errors.append(f'catalog differs from skill tree: {sorted(paths ^ found)}')
     readme = (root / 'README.md').read_text()
     for path in paths:
         if path + '/SKILL.md' not in readme:
             errors.append(f'missing README catalog link: {path}')
-    readme_paths = set(re.findall(r'skills/[a-z0-9-]+/[a-z0-9-]+/SKILL\.md', readme))
+    readme_paths = set(re.findall(r'skills/[a-z0-9-]+/SKILL\.md', readme))
     stale_paths = readme_paths - {path + '/SKILL.md' for path in paths}
     if stale_paths:
         errors.append(f'stale README skill links: {sorted(stale_paths)}')
