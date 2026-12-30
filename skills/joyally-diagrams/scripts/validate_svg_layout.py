@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate straight-line deterministic SVG diagrams without launching a browser."""
+"""Validate deterministic SVG connectors without launching a browser."""
 
 from __future__ import annotations
 
@@ -30,31 +30,66 @@ def rect_of(element: ET.Element) -> Rect:
     return Rect(x, y, x + number(element, "width"), y + number(element, "height"))
 
 
-def path_points(data: str) -> list[tuple[float, float]]:
-    tokens = re.findall(r"[MLHVZmlhvz]|-?(?:\d+(?:\.\d*)?|\.\d+)", data)
-    points: list[tuple[float, float]] = []
-    x = y = 0.0
+Point = tuple[float, float]
+
+
+def cubic_points(start: Point, first_control: Point, second_control: Point, end: Point) -> list[Point]:
+    controls = (start, first_control, second_control, end)
+    longest_leg = max(math.dist(a, b) for a, b in zip(controls, controls[1:]))
+    steps = max(8, min(256, math.ceil(longest_leg / 2)))
+    points = []
+    for index in range(1, steps):
+        t = index / steps
+        s = 1 - t
+        weights = (s**3, 3 * s**2 * t, 3 * s * t**2, t**3)
+        x, y = (sum(weight * value for weight, value in zip(weights, axis)) for axis in zip(*controls))
+        points.append((x, y))
+    return [*points, end]
+
+
+def path_points(data: str) -> list[Point]:
+    tokens = re.findall(r"[a-zA-Z]|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", data)
+    arguments = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6}
+    points: list[Point] = []
+    current = (0.0, 0.0)
     index = 0
     command = ""
     while index < len(tokens):
         token = tokens[index]
         if token.isalpha():
-            command = token.upper()
+            command = token
             index += 1
-            if command == "Z":
+            if command.upper() == "Z":
+                command = ""
                 continue
-        if command in {"M", "L"}:
-            x, y = float(tokens[index]), float(tokens[index + 1])
-            index += 2
-        elif command == "H":
-            x = float(tokens[index])
-            index += 1
-        elif command == "V":
-            y = float(tokens[index])
-            index += 1
-        else:
+        operation = command.upper()
+        count = arguments.get(operation)
+        if count is None:
             raise ValueError(f"unsupported SVG path command in {data!r}")
-        points.append((x, y))
+        values = tokens[index : index + count]
+        if len(values) != count or any(value.isalpha() for value in values):
+            raise ValueError(f"incomplete SVG path command in {data!r}")
+        coordinates = list(map(float, values))
+        index += count
+        offset_x, offset_y = current if command.islower() else (0.0, 0.0)
+        if operation == "C":
+            x1, y1, x2, y2, x, y = coordinates
+            end = (x + offset_x, y + offset_y)
+            points.extend(cubic_points(
+                current, (x1 + offset_x, y1 + offset_y), (x2 + offset_x, y2 + offset_y), end,
+            ))
+            current = end
+            continue
+        if operation == "H":
+            current = (coordinates[0] + offset_x, current[1])
+        elif operation == "V":
+            current = (current[0], coordinates[0] + offset_y)
+        else:
+            x, y = coordinates
+            current = (x + offset_x, y + offset_y)
+            if operation == "M":
+                command = "l" if command.islower() else "L"
+        points.append(current)
     if len(points) < 2:
         raise ValueError(f"path needs at least two points: {data!r}")
     return points
@@ -105,22 +140,32 @@ def axis_segment(first: tuple[float, float], second: tuple[float, float]) -> tup
     return None
 
 
-def shared_endpoint(
-    first: tuple[tuple[float, float], tuple[float, float]],
-    second: tuple[tuple[float, float], tuple[float, float]],
-) -> bool:
-    return bool(set(first) & set(second))
-
-
 def connector_conflict(
-    first: tuple[tuple[float, float], tuple[float, float]],
-    second: tuple[tuple[float, float], tuple[float, float]],
+    first: tuple[Point, Point],
+    second: tuple[Point, Point],
     clearance: float,
+    shared_terminals: set[Point],
 ) -> tuple[str, float] | None:
-    """Detect shared rails, crossings and crowded parallel runs for orthogonal routes."""
+    """Detect crossings and also check spacing and overlap for orthogonal rails."""
     a = axis_segment(*first)
     b = axis_segment(*second)
+    at_shared_terminal = bool(shared_terminals.intersection(first, second))
     if not a or not b:
+        if first[0] == first[1] or second[0] == second[1] or at_shared_terminal:
+            return None
+        for axis in (0, 1):
+            low_a, high_a = sorted((first[0][axis], first[1][axis]))
+            low_b, high_b = sorted((second[0][axis], second[1][axis]))
+            if high_a < low_b or high_b < low_a:
+                return None
+
+        def side(start: Point, end: Point, point: Point) -> float:
+            return (end[0] - start[0]) * (point[1] - start[1]) - (end[1] - start[1]) * (point[0] - start[0])
+
+        spans_first = side(*first, second[0]) * side(*first, second[1]) <= 0
+        spans_second = side(*second, first[0]) * side(*second, first[1]) <= 0
+        if spans_first and spans_second:
+            return "edge-crossing", 0
         return None
     if a[0] == b[0]:
         overlap = min(a[3], b[3]) - max(a[2], b[2])
@@ -134,7 +179,7 @@ def connector_conflict(
         return None
     horizontal, vertical = (a, b) if a[0] == "h" else (b, a)
     crosses = horizontal[2] <= vertical[1] <= horizontal[3] and vertical[2] <= horizontal[1] <= vertical[3]
-    if crosses and not shared_endpoint(first, second):
+    if crosses and not at_shared_terminal:
         return "edge-crossing", 0
     return None
 
@@ -225,14 +270,27 @@ def main() -> int:
     labels = {element.attrib["data-layout-label"]: rect_of(element) for element in root.iter() if "data-layout-label" in element.attrib}
     dividers = {element.attrib["data-layout-divider"]: rect_of(element) for element in root.iter() if "data-layout-divider" in element.attrib}
     edges = [element for element in root.iter() if "data-layout-edge" in element.attrib]
-    arrows = {element.attrib["data-arrow-for"]: (element, path_points(element.attrib.get("d", ""))) for element in root.iter() if "data-arrow-for" in element.attrib}
+    samples = [element for element in root.iter() if "data-layout-arrow-sample" in element.attrib]
+    connectors = [(edge.attrib["data-layout-edge"], edge) for edge in edges]
+    connectors.extend((sample.attrib["data-layout-arrow-sample"], sample) for sample in samples)
+    arrows = {}
+    for element in root.iter():
+        if "data-arrow-for" in element.attrib:
+            name = element.attrib["data-arrow-for"]
+            if name in arrows:
+                errors.append({"type": "duplicate-arrow", "edge": name})
+                continue
+            try:
+                arrows[name] = (element, path_points(element.attrib.get("d", "")))
+            except ValueError as exc:
+                errors.append({"type": "arrow-path", "edge": name, "message": str(exc)})
 
-    edge_ids = {edge.attrib["data-layout-edge"] for edge in edges}
+    edge_ids = {name for name, _ in connectors}
     parent = {child: container for container in root.iter() for child in container}
     non_rendered = {"defs", "clipPath", "mask", "pattern", "symbol"}
     tracked_path_attributes = {
         "data-layout-edge", "data-arrow-for", "data-layout-boundary",
-        "data-layout-divider", "data-layout-decorative",
+        "data-layout-divider", "data-layout-decorative", "data-layout-arrow-sample",
     }
     for element in root.iter():
         if element.tag.rsplit("}", 1)[-1] != "path" or not is_visible_path(element, parent):
@@ -286,8 +344,12 @@ def main() -> int:
                 })
 
     edge_points: dict[str, list[tuple[float, float]]] = {}
-    for edge in edges:
-        name = edge.attrib["data-layout-edge"]
+    seen_connectors: set[str] = set()
+    for name, edge in connectors:
+        if name in seen_connectors:
+            errors.append({"type": "duplicate-connector", "edge": name})
+            continue
+        seen_connectors.add(name)
         try:
             edge_points[name] = path_points(edge.attrib.get("d", ""))
         except ValueError as exc:
@@ -306,10 +368,11 @@ def main() -> int:
             shared_lane = first_edge.attrib.get("data-routing-share")
             if shared_lane and shared_lane == second_edge.attrib.get("data-routing-share"):
                 continue
+            shared_terminals = {first_points[0], first_points[-1]} & {second_points[0], second_points[-1]}
             reported: set[str] = set()
             for first_segment in zip(first_points, first_points[1:]):
                 for second_segment in zip(second_points, second_points[1:]):
-                    conflict = connector_conflict(first_segment, second_segment, args.connector_clearance)
+                    conflict = connector_conflict(first_segment, second_segment, args.connector_clearance, shared_terminals)
                     if not conflict or conflict[0] in reported:
                         continue
                     conflict_type, actual = conflict
@@ -321,26 +384,28 @@ def main() -> int:
                     })
                     reported.add(conflict_type)
 
-    for edge in edges:
-        name = edge.attrib["data-layout-edge"]
+    for name, edge in connectors:
+        is_sample = "data-layout-arrow-sample" in edge.attrib
         source_name, target_name = edge.attrib.get("data-from"), edge.attrib.get("data-to")
         flow = edge.attrib.get("data-flow")
-        source, target = nodes.get(source_name or ""), nodes.get(target_name or "")
-        if not source or not target:
+        source = nodes.get(source_name or "") if not is_sample else None
+        target = nodes.get(target_name or "") if not is_sample else None
+        if not is_sample and (not source or not target):
             errors.append({"type": "edge-missing-endpoint", "edge": name})
             continue
         points = edge_points.get(name)
         if not points:
             continue
         start, end = points[0], points[-1]
-        for node_name, node in nodes.items():
-            if node_name in {source_name, target_name}:
-                continue
-            if any(
-                segment_intersects_rect(first, second, expanded(node, args.connector_node_clearance))
-                for first, second in zip(points, points[1:])
-            ):
-                errors.append({"type": "edge-node-clearance", "edge": name, "node": node_name})
+        if not is_sample:
+            for node_name, node in nodes.items():
+                if node_name in {source_name, target_name}:
+                    continue
+                if any(
+                    segment_intersects_rect(first, second, expanded(node, args.connector_node_clearance))
+                    for first, second in zip(points, points[1:])
+                ):
+                    errors.append({"type": "edge-node-clearance", "edge": name, "node": node_name})
         terminal_length = terminal_shaft_length(points, flow or "")
         if terminal_length < args.min_terminal_shaft:
             errors.append({
@@ -352,8 +417,9 @@ def main() -> int:
             errors.append({"type": "edge-arrow-target", "edge": name})
             continue
         arrow_element, arrow = arrow_entry
-        arrow_x = [point[0] for point in arrow]
-        arrow_y = [point[1] for point in arrow]
+        arrow_vertices = set(arrow)
+        arrow_x = [point[0] for point in arrow_vertices]
+        arrow_y = [point[1] for point in arrow_vertices]
         ordered = {"down": end[1] > start[1], "up": end[1] < start[1], "right": end[0] > start[0], "left": end[0] < start[0]}.get(flow or "", False)
         if not ordered:
             errors.append({"type": "edge-direction", "edge": name, "flow": flow})
@@ -365,7 +431,8 @@ def main() -> int:
         # Inspect a fixed terminal approach span, rather than the last two commands.
         # A long straight tail after a legal elbow is valid; a tiny tail must not
         # conceal a kink immediately before the arrowhead.
-        remaining = max(16.0, 2 * float(style_value(edge, "stroke-width", "1")))
+        stroke_width = float(style_value(edge, "stroke-width", "1").removesuffix("px"))
+        remaining = max(16.0, 2 * stroke_width)
         approach_segments = []
         for segment in reversed(nonzero_segments):
             approach_segments.append(segment)
@@ -388,16 +455,22 @@ def main() -> int:
                 "allowed": args.arrow_tangent_tolerance,
             })
         if flow in {"down", "up"}:
-            anchored = source.left <= start[0] <= source.right and target.left <= end[0] <= target.right
             arrow_tip = max(arrow_y) if flow == "down" else min(arrow_y)
-            target_clearance = target.top - arrow_tip if flow == "down" else arrow_tip - target.bottom
+            if source and target:
+                anchored = source.left <= start[0] <= source.right and target.left <= end[0] <= target.right
+                target_clearance = target.top - arrow_tip if flow == "down" else arrow_tip - target.bottom
         else:
-            anchored = source.top <= start[1] <= source.bottom and target.top <= end[1] <= target.bottom
             arrow_tip = max(arrow_x) if flow == "right" else min(arrow_x)
-            target_clearance = target.left - arrow_tip if flow == "right" else arrow_tip - target.right
-        if not anchored:
-            errors.append({"type": "edge-anchor", "edge": name})
-        stroke_width = float(style_value(edge, "stroke-width", "1").removesuffix("px"))
+            if source and target:
+                anchored = source.top <= start[1] <= source.bottom and target.top <= end[1] <= target.bottom
+                target_clearance = target.left - arrow_tip if flow == "right" else arrow_tip - target.right
+        if source and target:
+            if not anchored:
+                errors.append({"type": "edge-anchor", "edge": name})
+            if point_distance_to_rect(start, source) < args.edge_clearance:
+                errors.append({"type": "edge-source-clearance", "edge": name})
+            if target_clearance < args.arrow_clearance:
+                errors.append({"type": "arrow-target-clearance", "edge": name, "actual": target_clearance})
         linecap = style_value(edge, "stroke-linecap", "butt")
         cap_extension = stroke_width / 2 if linecap in {"round", "square"} else 0
         if flow == "right":
@@ -420,6 +493,9 @@ def main() -> int:
                 "arrowTip": arrow_tip,
             })
         arrow_base = min(arrow_x) if flow == "right" else max(arrow_x) if flow == "left" else min(arrow_y) if flow == "down" else max(arrow_y)
+        arrow_axis = arrow_x if flow in {"right", "left"} else arrow_y
+        if len(arrow_vertices) == 3 and (arrow_axis.count(arrow_base) != 2 or arrow_axis.count(arrow_tip) != 1):
+            errors.append({"type": "arrow-head-direction", "edge": name, "flow": flow})
         join_offset = shaft_tip - arrow_base if flow in {"right", "down"} else arrow_base - shaft_tip
         if join_offset < -args.arrow_join_tolerance:
             errors.append({
@@ -454,16 +530,12 @@ def main() -> int:
                 "edgeStroke": edge_stroke,
                 "arrowFill": arrow_fill,
             })
-        if point_distance_to_rect(start, source) < args.edge_clearance:
-            errors.append({"type": "edge-source-clearance", "edge": name})
-        if target_clearance < args.arrow_clearance:
-            errors.append({"type": "arrow-target-clearance", "edge": name, "actual": target_clearance})
 
     report = {
         "file": str(Path(args.svg).resolve()),
         "ok": not errors,
         "viewport": {"width": width, "height": height},
-        "counts": {"nodes": len(nodes), "labels": len(labels), "dividers": len(dividers), "edges": len(edges), "arrows": len(arrows)},
+        "counts": {"nodes": len(nodes), "labels": len(labels), "dividers": len(dividers), "edges": len(edges), "arrowSamples": len(samples), "arrows": len(arrows)},
         "errors": errors,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))

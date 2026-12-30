@@ -221,7 +221,7 @@ Use HTML/CSS for containers and typography, plus inline SVG for edges and arrowh
 - Use `PingFang SC`, `Inter`, `-apple-system`, `sans-serif` for Chinese technical diagrams.
 - Give each semantic category one accent color. Do not use color as the only distinction; pair it with a heading, shape, or line style.
 - Put SVG edges behind cards and labels. Use explicit `viewBox="0 0 1600 900"` coordinates.
-- Model arrows as semantic source-to-target relations. Put the source in `data-from`, the target in `data-to`, declare `data-flow="down|up|left|right"`, and place exactly one arrowhead at `marker-end`. Never choose arrow direction from visual symmetry or layer order alone.
+- Model arrows as semantic source-to-target relations. Put the source in `data-from`, the target in `data-to`, declare `data-flow="down|up|left|right"`, and attach one arrowhead at the downstream end. Never choose arrow direction from visual symmetry or layer order alone.
 - Start and end every connector in the dedicated gutter outside the source and target boxes. Align vertical connectors within both cards' horizontal projection, and horizontal connectors within both cards' vertical projection; do not run a connector through a card center merely to make the columns look continuous.
 - Treat the shaft endpoint and arrow tip as different coordinates. For an explicit right-pointing triangle whose base is at `x=460` and tip is at `x=470`, end the shaft at `x=460`, not `x=470`. Apply the equivalent rule for left/up/down arrows, keep the shaft centerline aligned with the arrowhead center, and let the arrowhead inherit the connector's computed stroke color.
 - Align the arrowhead with the connector's actual terminal tangent. For a curved connector, prefer an SVG marker with `orient="auto"`; set the marker reference point on the arrow base (`refX` at the base, not the tip) and center `refY` on the shaft. If an explicit arrowhead is used, rotate it to the same tangent or choose the final control point so the curve enters a short terminal segment tangent-continuously. Do not attach a vertical triangle to a diagonal curve or hide a sharp curve-to-shaft kink behind a few axis-aligned pixels; explicit arrows allow at most `8°` of deviation at `1600x900`.
@@ -240,14 +240,29 @@ node "$DIAGRAMS_SKILL_DIR/scripts/validate_diagram_layout.mjs" /absolute/path/kn
 
 Do not reuse an existing screenshot path as evidence unless this command exits zero and rewrites it in the current run.
 
-If headless Chrome cannot start reliably, or the figure does not need HTML-only layout features, use a pure SVG semantic layer instead. Keep every card as an axis-aligned `rect`, every primary connector as a straight `M/L/H/V` path, and draw the arrowhead as an explicit target-end path annotated with `data-arrow-for`; do not rely on SVG `marker-end` because native macOS rasterizers may omit markers. Validate before rasterization:
+### Static SVG connectors
 
-The SVG validator rejects any visible `<path>` without a semantic edge, arrow, boundary, divider, or `data-layout-decorative` annotation. Mark only genuinely non-semantic art as decorative. It also checks that an edge clears unrelated cards and that the straight run after its final bend is long enough; a 2px branch cannot pass by inheriting length from a distant trunk. Run it on the exact SVG that will be rasterized, then inspect the full image and the actual display-size preview.
+For a pure SVG source, use axis-aligned card rectangles and explicit arrowheads with `data-arrow-for`. Some native SVG rasterizers omit markers. Draw each connector from its source and target boundaries. Reserve clear gaps at both ends, calculate the tip from the target gap, and subtract the head length along the flow axis to get the exact shaft endpoint. Use a butt cap and center the arrowhead on the shaft.
+
+Use a straight shaft between aligned ports. For offset ports in adjacent columns, prefer a monotonic cubic S-curve when the gutter allows it. Keep the first control point on the outgoing axis and the last control point aligned with the incoming shaft. Give the curve a straight terminal run that meets the configured minimum shaft length. Use elbows where a shared rail, obstacle, or diagram convention calls for them.
+
+Use one arrow construction and palette for the diagram body, legend, and small flow arrows. Shorten legend samples while keeping the body stroke and head proportions. Pair each illustrated line type with its meaning, such as local or cloud execution. Add implementation-state labels only when the figure needs to communicate progress. Annotate standalone legend or flow arrows with `data-layout-arrow-sample="<id>"` and `data-flow` on the shaft, and `data-arrow-for="<id>"` on the head. Use unique IDs across samples and semantic edges. This checks arrow geometry without creating fake connections between cards.
+
+For example, this rightward sample has a 16-unit horizontal run from the end of the curve to the arrowhead base at `x=110`:
+
+```svg
+<path data-layout-arrow-sample="example" data-flow="right"
+      d="M20 52 C48 52 66 28 94 28 H110"
+      fill="none" stroke="#275da8" stroke-width="3" stroke-linecap="butt"/>
+<path data-arrow-for="example" d="M110 22 L124 28 L110 34 Z" fill="#275da8"/>
+```
+
+Validate the exact SVG before export. The validator accepts `M/L/H/V/C` shafts and samples cubic segments for geometry checks. It rejects untracked visible paths, checks edge clearances and crossings, and verifies the terminal run, triangular head orientation, arrowhead join, and color on edges and annotated samples. Inspect the resulting raster both at full size and at its intended reading size. Look at the smallest legend arrow and every arrow near a card boundary.
 
 ```bash
 python3 "$DIAGRAMS_SKILL_DIR/scripts/validate_svg_layout.py" /absolute/path/diagram.svg \
-  --min-gap 48 --edge-clearance 12 --arrow-clearance 12 --arrow-join-tolerance 2 --arrow-tangent-tolerance 8 --arrow-shaft-tolerance 0.25 --label-clearance 8 --divider-node-clearance 16
-sips -s format png /absolute/path/diagram.svg --out /tmp/knowledge_map_final.png
+  --min-gap 48 --edge-clearance 12 --arrow-clearance 12 --arrow-join-tolerance 2 --arrow-tangent-tolerance 8 --arrow-shaft-tolerance 0.25 --label-clearance 8 --divider-node-clearance 16 \
+  && sips -s format png /absolute/path/diagram.svg --out /tmp/knowledge_map_final.png
 ```
 
 Prefer Chrome for Testing from an installed Playwright cache over the user's interactive Chrome. On macOS, remove an inherited `MallocNanoZone` from the renderer environment. Always use a unique profile and terminate the headless renderer after validation or export; orphaned renderers are a failed gate.

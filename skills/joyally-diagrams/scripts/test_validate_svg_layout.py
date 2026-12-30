@@ -11,6 +11,7 @@ from pathlib import Path
 
 
 SCRIPT = Path(__file__).with_name("validate_svg_layout.py")
+STRAIGHT_SHAFT = "M 120 130 L 270 130 L 280 130 L 290 130"
 
 
 def svg(*, shaft_end: int = 290, approach_y: int = 130, penultimate_y: int = 130, arrow_y: int = 130, arrow_fill: str = "#468b84", divider_y: int = 250) -> str:
@@ -59,6 +60,80 @@ class ValidateSvgLayoutTests(unittest.TestCase):
         code, report = self.run_case(svg(shaft_end=300))
         self.assertEqual(1, code)
         self.assert_error(report, "arrow-shaft-overlap")
+
+    def test_s_curve_with_horizontal_terminal_shaft_passes(self) -> None:
+        source = svg().replace(STRAIGHT_SHAFT, "M120 146 c42 0 86 -16 140 -16 h30")
+        code, report = self.run_case(source)
+        self.assertEqual(0, code, report)
+
+    def test_cubic_approach_with_short_terminal_shaft_is_rejected(self) -> None:
+        source = svg().replace(STRAIGHT_SHAFT, "M120 145 C190 145 275 155 285 130 H290")
+        code, report = self.run_case(source)
+        self.assertEqual(1, code)
+        self.assert_error(report, "short-terminal-shaft")
+        self.assert_error(report, "arrow-tangent-misaligned")
+
+    def test_curve_crossing_another_card_is_rejected(self) -> None:
+        source = svg().replace(STRAIGHT_SHAFT, "M120 145 C150 35 245 35 270 130 H290")
+        source = source.replace("</svg>", '<rect x="175" y="56" width="40" height="36" data-layout-node="other"/></svg>')
+        code, report = self.run_case(source)
+        self.assertEqual(1, code)
+        self.assert_error(report, "edge-node-clearance")
+
+    def test_curve_crossing_another_connector_is_rejected(self) -> None:
+        source = svg().replace(STRAIGHT_SHAFT, "M120 146 C162 146 218 130 260 130 H290")
+        source = source.replace(
+            "</svg>",
+            '<rect x="165" y="18" width="55" height="70" data-layout-node="above"/>'
+            '<rect x="165" y="189" width="55" height="45" data-layout-node="below"/>'
+            '<path d="M192 105 V162" stroke="#275da8" data-layout-edge="above-below" '
+            'data-from="above" data-to="below" data-flow="down"/>'
+            '<path d="M186 162 L192 174 L198 162 Z" fill="#275da8" data-arrow-for="above-below"/>'
+            "</svg>",
+        )
+        code, report = self.run_case(source)
+        self.assertEqual(1, code)
+        self.assert_error(report, "edge-crossing")
+
+    def test_crossing_at_a_shared_cubic_sample_is_rejected(self) -> None:
+        source = """<svg viewBox="0 0 500 300">
+  <rect x="20" y="70" width="80" height="60" data-layout-node="upper-source"/>
+  <rect x="20" y="170" width="80" height="60" data-layout-node="lower-source"/>
+  <rect x="350" y="70" width="80" height="60" data-layout-node="upper-target"/>
+  <rect x="350" y="170" width="80" height="60" data-layout-node="lower-target"/>
+  <path d="M120 100 C165 100 235 200 280 200 H320" stroke="#468b84"
+        data-layout-edge="first" data-flow="right" data-from="upper-source" data-to="lower-target"/>
+  <path d="M320 194 L332 200 L320 206 Z" fill="#468b84" data-arrow-for="first"/>
+  <path d="M120 200 C165 200 235 100 280 100 H320" stroke="#468b84"
+        data-layout-edge="second" data-flow="right" data-from="lower-source" data-to="upper-target"/>
+  <path d="M320 94 L332 100 L320 106 Z" fill="#468b84" data-arrow-for="second"/>
+</svg>"""
+        code, report = self.run_case(source)
+        self.assertEqual(1, code)
+        self.assert_error(report, "edge-crossing")
+
+    def test_unsupported_curve_command_is_not_treated_as_straight_geometry(self) -> None:
+        source = svg().replace(STRAIGHT_SHAFT, "M120 130 Q180 100 270 130 H290")
+        code, report = self.run_case(source)
+        self.assertEqual(1, code)
+        self.assert_error(report, "edge-path")
+
+    def test_legend_uses_the_same_shaft_and_head_join_check(self) -> None:
+        sample = (
+            '<path data-layout-arrow-sample="legend" data-flow="right" d="M40 30 H90" '
+            'stroke="#468b84" stroke-width="3px" stroke-linecap="butt" fill="none"/>'
+            '<path data-arrow-for="legend" d="M90 25 L100 30 L90 35 Z" fill="#468b84"/>'
+        )
+        source = svg().replace("</svg>", sample + "</svg>")
+        code, report = self.run_case(source)
+        self.assertEqual(0, code, report)
+        self.assertEqual(1, report["counts"]["arrowSamples"])
+        code, report = self.run_case(source.replace("M40 30 H90", "M40 30 H100"))
+        self.assertEqual(1, code)
+        self.assert_error(report, "arrow-shaft-overlap")
+        code, report = self.run_case(source.replace("M90 25 L100 30 L90 35", "M100 25 L90 30 L100 35"))
+        self.assertEqual(1, code)
+        self.assert_error(report, "arrow-head-direction")
 
     def test_arrow_centerline_misalignment_is_rejected(self) -> None:
         code, report = self.run_case(svg(arrow_y=136))

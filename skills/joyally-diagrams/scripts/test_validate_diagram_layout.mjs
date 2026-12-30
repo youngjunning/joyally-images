@@ -20,7 +20,12 @@ const cases = [
     name: "strict-valid-contract",
     expected: 0,
     args: ["--strict"],
-    html: base(`<div class="node" style="left:40px;top:100px" data-layout-node="a"><div style="position:absolute;left:20px;top:25px;width:100px;height:40px;font-size:16px" data-layout-text="a-copy" data-node-ref="a">Node A</div></div><div class="node" style="left:500px;top:100px" data-layout-node="b"><div style="position:absolute;left:20px;top:25px;width:100px;height:40px;font-size:16px" data-layout-text="b-copy" data-node-ref="b">Node B</div></div><div class="label" style="left:300px;top:60px;font-size:16px" data-layout-label="a-b-label" data-edge-ref="a-b">next</div><svg viewBox="0 0 800 450"><defs><marker id="strict-arrow" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 5L0 10z"/></marker></defs><path data-layout-edge="a-b" data-from="a" data-to="b" data-flow="right" d="M200 145H500" marker-end="url(#strict-arrow)"/></svg>`),
+    html: base(`<div class="node" style="left:40px;top:100px" data-layout-node="a"><div style="position:absolute;left:20px;top:25px;width:100px;height:40px;font-size:16px" data-layout-text="a-copy" data-node-ref="a">Node A</div></div><div class="node" style="left:500px;top:100px" data-layout-node="b"><div style="position:absolute;left:20px;top:25px;width:100px;height:40px;font-size:16px" data-layout-text="b-copy" data-node-ref="b">Node B</div></div><div class="label" style="left:300px;top:60px;font-size:16px" data-layout-label="a-b-label" data-edge-ref="a-b">next</div><svg viewBox="0 0 800 450">
+      <defs><marker id="strict-arrow" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 5L0 10z"/></marker></defs>
+      <path data-layout-edge="a-b" data-from="a" data-to="b" data-flow="right" d="M200 145H500" marker-end="url(#strict-arrow)"/>
+      <path data-layout-arrow-sample="legend" data-flow="right" d="M40 40H90" stroke="#275da8" fill="none"/>
+      <path data-arrow-for="legend" d="M90 34L104 40L90 46Z" fill="#275da8"/>
+    </svg>`),
   },
   {
     name: "strict-valid-edgeless-matrix",

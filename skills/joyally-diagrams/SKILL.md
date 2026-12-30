@@ -30,4 +30,6 @@ metadata:
 
 保留可编辑源，逐图核对标签、连线端点、分组、画布留白与阅读顺序。按用户实际阅读尺寸检查导出的 PNG/SVG 或嵌入画面，标明已知、假设和待核实的关系。交互图还要检查键盘、窄屏、Reduced Motion、打印与静态回退。分别报告源文件、静态校验、实际渲染和目标页面结果。
 
+静态结构图在落笔时先算卡片间的连线空间、箭尖和箭头底边。正文与图例共用箭头几何和配色。横向关系需要错层时，按[静态 SVG 连线约定](references/knowledge-map.md#static-svg-connectors)选择曲线并校验交付源，再检查导出的全图和目标尺寸预览。
+
 交互运行时随本 Skill 离线提供，生产命令直接调用 `node <joyally-diagrams-dir>/scripts/joyally-diagram.mjs`。Charts 的旧 `joyally-diagram.mjs` 和 `joyally-archify.mjs` 命令仍可调用。

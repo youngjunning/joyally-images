@@ -227,6 +227,13 @@ function gateExpression({ strict, minGap, edgeClearance, markerClearance, arrowJ
 
       const edgeNames = edgeElements.map((edge) => edge.dataset.layoutEdge || '');
       const edgeNameSet = new Set(edgeNames);
+      const sampleNames = [...document.querySelectorAll('path[data-layout-arrow-sample]')]
+        .map((sample) => sample.dataset.layoutArrowSample || '');
+      requireUniqueNames(sampleNames.map((name) => ({ name })), 'arrow-sample');
+      for (const name of new Set(sampleNames)) {
+        if (edgeNameSet.has(name)) errors.push({ type: 'arrow-sample-edge-id-conflict', name });
+      }
+      const arrowShaftNames = new Set([...edgeNames, ...sampleNames]);
       for (const name of new Set(edgeNames)) {
         const count = edgeNames.filter((candidate) => candidate === name).length;
         if (!name) errors.push({ type: 'semantic-id-empty', kind: 'edge' });
@@ -247,7 +254,7 @@ function gateExpression({ strict, minGap, edgeClearance, markerClearance, arrowJ
         const count = arrowNames.filter((candidate) => candidate === name).length;
         if (!name) errors.push({ type: 'semantic-id-empty', kind: 'arrow' });
         else if (count > 1) errors.push({ type: 'semantic-id-duplicate', kind: 'arrow', name, count });
-        if (name && !edgeNameSet.has(name)) errors.push({ type: 'arrow-edge-missing', arrow: name });
+        if (name && !arrowShaftNames.has(name)) errors.push({ type: 'arrow-edge-missing', arrow: name });
       }
       const allowedTextRoles = new Set(['title', 'subtitle', 'legend', 'note', 'footer']);
       for (const text of texts) {
