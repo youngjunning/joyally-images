@@ -1,0 +1,13 @@
+# 从旧仓库迁移
+
+Joyally Images 汇集 Image、Diagrams、Charts 和 Icons。技能名和 `skills/design/` 下的目录结构保持一致。合并 Image 的图像搜索和工具栏源图检查时保留了现行的结构图、数据图和图标分流。结构图示例使用 Diagrams 中的维护版本。
+
+| 原入口 | 现行版本 | 兼容方式 |
+| --- | --- | --- |
+| `youngjunning/joyally-skills` 中的四个技能 | [本仓库列表](../README.md) | 保留旧技能目录和命令。新改动在本仓库维护 |
+| `youngjunning/joyally-image` | [Image 技能](../skills/design/joyally-image/SKILL.md) | 保留旧技能快照、网站和现有域名 |
+| Charts 里的旧制图命令 | [Diagrams 技能](../skills/design/joyally-diagrams/SKILL.md) | 同时安装 Charts 和 Diagrams 后兼容命令转到 Diagrams |
+
+在新环境先用 `npx skills add youngjunning/joyally-images --list` 检查可见技能，再选择安装目标。同一 Agent 如果已经装过旧副本，迁移时检查最终生效的来源。仓库迁移本身不会更改使用者的安装路径。
+
+合并入口和披露检查见 [校验工作流](../.github/workflows/validate.yml)。各项校验分别覆盖目录和引用、图像本地处理、Diagrams 运行时及 Charts 转发。实际生图服务、目标产品安装与站点部署各自需要运行环境回读。
