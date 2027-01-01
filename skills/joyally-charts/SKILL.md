@@ -1,6 +1,6 @@
 ---
 name: joyally-charts
-description: 设计、实现和验收数据图表，包括统计图、趋势图、仪表盘和交互数据可视化。按数据语义、阅读任务和技术栈逐图选型。
+description: 设计、实现和验收数据图表，包括统计图、趋势图、仪表盘内的数据图和交互数据可视化。整页仪表盘由 joyally-design 统筹。按数据语义、阅读任务和技术栈逐图选型。
 metadata:
   author: 杨俊宁
   email: luozhu2021@gmail.com

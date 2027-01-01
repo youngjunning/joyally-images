@@ -1,12 +1,14 @@
 # Joyally Images
 
-一起维护图像资产、结构图、数据图和产品图标的四个 Agent Skills。可以单独使用，也可以按交付物组合调用。
+这里有两组可以独立安装的专业技能。**视觉资产**包括 Image 和 Icons，**信息可视化**包括 Diagrams 和 Charts。按成果选择入口，四个技能平级，使用 Charts、Diagrams 或 Icons 时无需先调用 Image。
+
+例如展示服务延迟时，画请求经过哪些节点用 Diagrams，比较各节点延迟用 Charts。制作可操作的整页仪表盘由 [Joyally Design](https://github.com/youngjunning/joyally-design) 统筹，Charts 验收其中的数据图。浏览器工具栏图标由 Icons 验收，缺少透明源图时再找 Image。
 
 | 技能 | 适用场景 | 交付物 |
 | --- | --- | --- |
 | [joyally-image](skills/joyally-image/SKILL.md) | 找图与许可核对、生图、改图、插画、漫画、角色与 3D 资产 | 图像或模型、所需源文件和资产验收结果 |
 | [joyally-diagrams](skills/joyally-diagrams/SKILL.md) | 架构图、流程图、思维导图、关系图和交互结构图 | 可编辑的语义源、draw.io、SVG 或交互 HTML |
-| [joyally-charts](skills/joyally-charts/SKILL.md) | 统计图、趋势图、仪表盘和交互数据可视化 | 数据及来源、图表实现和数据语义验收结果 |
+| [joyally-charts](skills/joyally-charts/SKILL.md) | 统计图、趋势图、仪表盘中的图表和交互数据可视化 | 数据及来源、图表实现和数据语义验收结果 |
 | [joyally-icons](skills/joyally-icons/SKILL.md) | 产品和导航图标、品牌标记、favicon、扩展和 App 图标 | 图标组件或平台资产、实际尺寸与接入验收结果 |
 
 ## 安装

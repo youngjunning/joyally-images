@@ -8,7 +8,7 @@ metadata:
 
 # Joyally Diagrams
 
-先确定读者需要看懂的边界、层级、路径或关系，再选择结构、版式和输出格式。统计图和仪表盘交给 `joyally-charts`，页面整体设计交给 `joyally-design`，架构决策交给 `joy-arch`。需要插画、背景或品牌图标时，分别从 `joyally-image` 或 `joyally-icons` 取得可替换素材，图中的关系与标签由本 Skill 维护。
+先确定读者需要看懂的边界、层级、路径或关系，再选择结构、版式和输出格式。统计图和仪表盘内的数据图交给 `joyally-charts`，整页仪表盘与页面整体设计交给 `joyally-design`，架构决策交给 `joy-arch`。需要插画、背景或品牌图标时，分别从 `joyally-image` 或 `joyally-icons` 取得可替换素材，图中的关系与标签由本 Skill 维护。
 
 混合图按 [Joyally Images 协作约定](https://github.com/youngjunning/joyally-images/blob/main/docs/collaboration.md) 交接。先固定节点、关系、标签和来源，再把素材槽位、目标尺寸和视觉规范交给支持技能。把素材和数据图保留为独立层，回读合成后的方向、标签、图例和实际阅读尺寸。
 
