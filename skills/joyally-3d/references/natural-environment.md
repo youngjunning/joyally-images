@@ -33,6 +33,22 @@ set -eu
 
 自定义布景时对新生成且已倒角的静止路沿列表调用一次 `weather_kerbs(blocks)`。示例以米为单位，噪声尺度 0.06，位移强度 0.021，默认中值 0.5。细小接缝可能因位移变窄，请检查转角和排水口。缩放模型时须同步调整两项数值。全局坐标适用于固定布景，移动的石块会穿过噪声场。碎石、错位和苔藓需要另行布置。
 
+## 树荫场景预设
+
+[独立建景脚本](../scripts/garden_shade.py) 从空场景构建一个固定机位的树荫花坛。它包含七簇补植、路沿磨损、枝叶投影、风动和双层蓝花接触修正。进入技能目录，设置 `BLENDER` 为 Blender 5.2 可执行文件，`OUT` 为新的绝对目录。
+
+```sh
+set -eu
+: "${BLENDER:?set executable}" "${OUT:?set new directory}"
+"$BLENDER" -b --factory-startup --python-exit-code 1 -P scripts/garden_shade.py -- --out "$OUT" --frames 24
+"$BLENDER" -b "$OUT/shade.blend" --python-exit-code 1 -P scripts/audit_petal_contact.py
+"$BLENDER" -b "$OUT/shade.blend" -o //frames/#### -f 1,13,25
+```
+
+默认使用程序化地表。可在建景命令后加 `--maps` 和下方九张本地贴图的目录。保留基底 `garden.blend` 和完成布景、动画的 `shade.blend`。默认 24 fps，7 秒用 `--frames 168`。用 `-a` 代替抽帧参数渲染全部交付帧，额外校验帧不入片。声音和调色在交付阶段处理。
+
+在 Blender 通过 Append 选择 `shade.blend` 的 Collection，按需引入 `Woven basket`（篮体、花枝、篮口补光）、`Plane trunk`（树干和树皮纹理）或 `Hanging plants`（垂蔓与小花）。在集合中移动同名空物体可整体调整，切换集合的渲染开关可做对照。换场景后重新检查比例、着地、篮口补光和垂蔓与石沿的贴合。画外投影、相机和花坛留在原场景，树干不含完整树冠，垂蔓没有独立的物理模拟。
+
 ## 近摄下的花瓣与叶脉
 
 在建景命令末尾加 `--botanical-detail`，输出到新目录。默认仍使用轻量花形与固定透光比例。先以同一种子、机位和光线对照，再按[动画指南](blender-animation.md)在本工程副本中制作相机运动。
