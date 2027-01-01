@@ -1,13 +1,13 @@
-# Joyally Image integrated Blender workshop
+# Joyally 3D integrated Blender workshop
 
-These seven production modules, nine Python tools and their procedures are **inside joyally-image**. No sibling Skill, Scenario MCP, `npx skills add` or external Skill dispatcher is required. The `scenario-blender-*` subdirectory names preserve source-relative Python imports and provenance; they are internal package paths, not separate installed Skills. `workflow.md` files are internal manuals, without Skill registration metadata.
+These seven production modules, nine Python tools and their procedures are **inside joyally-3d**. No sibling Skill, Scenario MCP, `npx skills add` or external Skill dispatcher is required. The `scenario-blender-*` subdirectory names preserve source-relative Python imports and provenance; they are internal package paths, not separate installed Skills. `workflow.md` files are internal manuals, without Skill registration metadata.
 
 ## Execute from this installation
 
-1. Run `python3 <joyally-image>/scripts/blender_tools.py`. It checks bundled hashes and reports whether a Blender executable is present. `runtime: missing` means modeling cannot run yet, even if `status: pass` says the files are intact.
+1. Run `python3 <joyally-3d>/scripts/blender_tools.py`. It checks bundled hashes and reports whether a Blender executable is present. `runtime: missing` means modeling cannot run yet, even if `status: pass` says the files are intact.
 2. In the available Blender runtime, run the import probe:
    ```sh
-   blender --background --factory-startup --python-exit-code 1 --python /path/to/joyally-image/scripts/blender_tools.py -- --probe
+   blender --background --factory-startup --python-exit-code 1 --python /path/to/joyally-3d/scripts/blender_tools.py -- --probe
    ```
    This checks imports only. It does not enable add-ons, alter a scene or certify modeling quality. Use an executable path when Blender is not on PATH. For a GUI bridge, use its actual Python execution tool and the loader below; invent no Scenario-specific MCP tools.
 3. Read the relevant internal `workflow.md`, then `references/procedures.md` and the critique before executing that stage. Work in a saved copy, call scoped functions on named task objects, inspect actual outputs and preserve stage checkpoints. The expert module has API/reliability references instead of procedures.
@@ -16,7 +16,7 @@ Inside Blender:
 
 ```python
 import sys
-sys.path.insert(0, '/path/to/joyally-image/scripts')
+sys.path.insert(0, '/path/to/joyally-3d/scripts')
 from blender_tools import load
 audit, review, gui = load('expert')
 retopo = load('retopology')
@@ -38,7 +38,7 @@ Do not load Blender libraries into an ordinary Python environment by installing 
 | Hair guides, clumps and cards | [Hair](scenario-blender-hair/workflow.md) | `bx_hair` |
 | Body/face controls, weights and deformation review | [Rigging](scenario-blender-rigging/workflow.md) | `bx_rig` |
 
-A stage name selects an internal module; Joyally Image retains ownership of the whole asset. Model creation, iteration and acceptance follow [3D modeling](../../references/3d-modeling.md) and [character production](../../references/3d-character.md). Video direction and lip-sync performance consume the finished asset through `joyally-video`; they are not additional dependencies for modeling.
+A stage name selects an internal module; Joyally 3D retains ownership of the whole asset. Model creation, iteration and acceptance follow [3D modeling](../../references/3d-modeling.md) and [character production](../../references/3d-character.md). `joyally-avatar` handles lip-sync performance and `joyally-video` directs shots. Neither is required for modeling.
 
 ## Adaptation and limits
 
@@ -47,4 +47,4 @@ A stage name selects an internal module; Joyally Image retains ownership of the 
 - Specialist names outside the seven packaged modules are historical upstream references, not dispatch instructions or bundled capabilities. Use the current host's available tooling for such operations and report absent dependencies. No hidden download or provider fallback occurs.
 - Source thresholds, proportions and material constants are examples, not global art requirements. Preserve the user's age/style and the consuming runtime's budget. The Joyally source review records disagreements with blanket upstream rules.
 - Some helper operations reset materials, replace a generated rig, save a copy or temporarily change scene lighting; read their implementation/procedure before use on an existing scene. `cycle_check` starts a child Blender process; its empty list alone does not prove the child completed successfully. Verify process/runtime evidence as well.
-- Bundle integrity, static syntax and import tests are not aesthetic or deformation acceptance. Evaluate actual model renders, expression poses and target-runtime exports before delivery. Local Blender execution has not yet been validated for this integration.
+- Bundle integrity, static syntax and import tests are not aesthetic or deformation acceptance. Evaluate actual model renders, expression poses and target-runtime exports before delivery. Check tool imports, scene round trips and rendered output separately in the target Blender environment.

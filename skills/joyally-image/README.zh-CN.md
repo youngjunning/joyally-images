@@ -10,7 +10,7 @@
 
 [English](README.md) · [中文](#)
 
-制作可编辑的三维花草与街景道具时，见 [Blender 自然环境资产](references/natural-environment.md)。示例支持五种花形和两组光色，默认离线生成材质，也可打包本地 PBR 贴图。无需图像 API 凭证。
+制作可编辑的三维花草与街景道具时，见 [Blender 自然环境资产](https://github.com/youngjunning/joyally-images/blob/main/skills/joyally-3d/references/natural-environment.md)，由 `joyally-3d` 独立提供。示例支持五种花形和两组光色，默认离线生成材质，也可打包本地 PBR 贴图。无需图像 API 凭证。
 
 ---
 

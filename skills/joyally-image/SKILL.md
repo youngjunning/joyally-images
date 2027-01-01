@@ -1,6 +1,6 @@
 ---
 name: joyally-image
-description: 查找并核对图像许可，生成、编辑和处理图像、漫画、文章配图、图标源图、角色与真实 3D 资产，包括 Blender 植物、自然环境和街景材质。按需为结构化图示交付独立位图素材。
+description: 查找并核对图像许可，生成、编辑和处理图像、漫画、文章配图、图标源图、角色原画与 3D 风格插画。可编辑模型交 joyally-3d。按需为结构化图示交付独立位图素材。
 metadata:
   author: 杨俊宁
   email: luozhu2021@gmail.com
@@ -10,15 +10,15 @@ metadata:
 
 Image production and processing skill. Deterministic transforms run locally without an image API. Generative routes prefer [apiyi](https://api.apiyi.com/register/?aff_code=ijv5) with GPT Image 2.6 (`gpt-image-2.6-sunburst`, `quality=high`) and fall back to an available host-native image capability when APIYI is unavailable.
 
-**Real 3D assets:** use [3D modeling](references/3d-modeling.md) for geometry, materials, props and environments. For plants, garden beds or roadside details, see [natural environment assets](references/natural-environment.md) for five flower forms, optional packed PBR maps, lighting presets and the handoff to `joyally-video`. A GLB request alone does not imply character rigging. Use image generation for reference art only when the deliverable requires geometry.
+**3D style or model?** Produce pixels for a 3D-style illustration. For editable geometry, materials, props, rigs or Blender environments, hand off to `joyally-3d` with approved references and the target runtime.
 
-**Real 3D character branch:** for a character model, VRM, body rig or facial blendshapes, read [3D character production](references/3d-character.md). This branch owns character assets and deformation checks. `joyally-video` owns the spoken performance, shot and final video, with `joyally-voice` supplying speech and timing.
+**Character work:** `joyally-3d` checks model geometry, body rigs and facial deformation. `joyally-avatar` owns spoken performance, `joyally-voice` provides speech and timing, and `joyally-video` owns shots and final editing.
 
 **Live2D artwork branch:** for Live2D layer separation, expression repair, identity drift after assembly or PSD packaging, read [identity-preserving layered artwork](references/live2d-art.md). Preserve the approved drawing and shared layer coordinates; hand verified artwork to `joyally-avatar` for Cubism binding and spoken performance. “Virtual presenter” alone does not select the 3D branch.
 
-**Integrated modeling tools:** [the bundled Blender workshop](runtime/blender/README.md) contains seven professional production modules, nine executable Python tools and their detailed procedures, critique rubrics and expert notes. Use `scripts/blender_tools.py` to check or load them directly from this Skill. They are internal capabilities, not routes to separately installed Skills. Blender remains the execution engine; its availability and model-quality validation are separate from package installation.
+The Blender tools now ship with [Joyally 3D](https://github.com/youngjunning/joyally-images/tree/main/skills/joyally-3d). Check the installed skill before using the tools.
 
-**Use this skill for image sourcing, generation, editing, and asset production.** It owns image sourcing with per-asset license checks, raster artwork, covers, comics, characters, and real 3D assets.
+**Use this skill for image sourcing, generation, editing, and asset production.** It owns image sourcing with per-asset license checks, raster artwork, covers, comics, character art, and image references.
 
 **Route by the deliverable.** Use `joyally-diagrams` for structures and relationships, `joyally-charts` for quantitative graphics, and `joyally-icons` for product icons ready to use. PNG and SVG are output formats across these routes. When one of these Skills needs artwork, produce a separate layer with the requested dimensions, transparency, crop margins, and allowed variation. Keep its data, labels, links, and packaging with the lead Skill.
 
@@ -33,7 +33,7 @@ Use this skill directly for a self-contained asset. Add specialist support when 
 For mixed deliverables, follow the [Joyally Images handoff](https://github.com/youngjunning/joyally-images/blob/main/docs/collaboration.md). Return standalone artwork with transparency, crop margins, dimensions, source or license details, and asset QA. Diagrams assembles relationships and text, Charts keeps the data mapping, and Icons adapts artwork to product sizes and packaging.
 
 - A combined task has exactly one lead skill, selected by the final deliverable. The lead owns decomposition, assembly, whole-deliverable acceptance, and delivery. Supporting skills return bounded sub-artifacts and do not re-plan the task.
-- This skill owns pixel production, real 3D asset modeling and bindings, character and identity continuity, generation or editing, asset formats, and technical asset QA. `joyally-writing` owns audience, factual claims, argument, narrative structure, exact copy, and citations. `joyally-design` owns visual direction, composition rules, information hierarchy, layout and typography, brand adaptation, interaction, visual tokens, component states, and design acceptance. `joyally-motion` owns live product interaction and runtime motion; `joyally-video` owns video performance and editing. Both can consume this Skill's tested 3D assets.
+- This skill owns pixel production, character and identity continuity, generation or editing, asset formats, and technical asset QA. `joyally-writing` owns audience, factual claims, argument, narrative structure, exact copy, and citations. `joyally-design` owns visual direction, composition rules, information hierarchy, layout and typography, brand adaptation, interaction, visual tokens, component states, and design acceptance. `joyally-motion` handles object and interaction motion. `joyally-video` owns camera movement and editing.
 - Cross-domain changes return to the owner. This skill renders only approved copy and semantic relationships; it does not rewrite the surrounding article, alter factual labels to fit, or redesign an interactive container. If copy or container constraints block the image, return the exact spatial or visual constraint and wait for a revised brief.
 - Every handoff states purpose and audience, locked content, allowed variation, dimensions or format, must-preserve elements, and acceptance conditions. Return the image, editable or deterministic source when required, and image-specific validation evidence to the lead.
 
@@ -80,7 +80,7 @@ npx skills add youngjunning/joyally-skills --skill joyally-writing -g
 
 ## Quick Start
 
-For actual 3D models, follow `references/3d-character.md` for characters and `references/3d-modeling.md` for props, environments or mesh repair. These routes bypass the raster-only setup below. The structural inspector uses Python's standard library; image references alone use the normal image-generation setup.
+Do not start image-provider setup for a model-only request.
 
 1. Before any credential check, classify each requested asset as exactly one route:
    - **Local-only:** supplied pixels plus explicit parameters fully determine the output. This includes PNG/JPEG/WebP conversion, explicit resize or crop geometry, compression, metadata inspection or removal, alpha inspection, integer nearest-neighbor scaling, and edge-connected removal of an explicitly identified flat background.
@@ -133,10 +133,10 @@ Pick one type reference per asset. A coordinated article set first loads its sha
 | Request | Load |
 |---|---|
 | **Find reusable images for a defined use** | [Free image sourcing](references/free-image-sourcing.md); confirm the original asset page, license and attribution. Sourcing does not require image API setup. |
-| **Actual 3D character, VRM, body rig or facial blendshapes** | `references/3d-character.md`; establish actual model/runtime availability before generating reference art |
-| **Editable plants, roadside gardens or natural environment materials** | [Natural environment assets](references/natural-environment.md) for thin surfaces, ground contact and reusable Blender controls |
+| **Actual 3D character, VRM, body rig or facial blendshapes** | `joyally-3d`; establish actual model/runtime availability before generating reference art |
+| **Editable plants, roadside gardens or natural environment materials** | `joyally-3d` for thin surfaces, ground contact and reusable Blender controls |
 | **Live2D layered artwork, expression patches or PSD import repair** | `references/live2d-art.md`; lock likeness and layer coordinates before Cubism binding |
-| **3D prop, environment asset, editable mesh, topology/UV/material repair or model export** | `references/3d-modeling.md`; use a modeling runtime or 3D provider, not a raster-image substitute |
+| **3D prop, environment asset, editable mesh, topology/UV/material repair or model export** | `joyally-3d`; use a modeling runtime or 3D provider, not a raster-image substitute |
 | **Existing PNG/JPEG/WebP format conversion, explicit resize/crop, compression, metadata inspection/removal, or alpha inspection** | `references/post-process.md`; local-only, no image API setup |
 | **Comic / knowledge comic / 漫画文章里的连续画面、分镜、对白与排版** | `references/comics.md`; use `references/comic-characters.md` when the 小界和小南 cast is selected, and `references/image-edit.md` for an existing-panel repair. |
 | **Picture-book illustration or repair / 绘本插画 / recurring characters** | `references/picture-book.md`; use `references/image-edit.md` for existing art. Route complete-book planning and delivery to `joyally-writing`. |

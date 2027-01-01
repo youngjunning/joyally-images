@@ -1,0 +1,23 @@
+---
+name: joyally-3d
+description: 制作、修复、导出和验收真实可编辑的三维模型、角色、骨骼和形变、环境与材质，包括 Blender、GLB、glTF 和 VRM。仅需 3D 风格插画时交给 joyally-image。 Build and inspect editable meshes, materials, rigs and Blender scenes.
+metadata:
+  author: 杨俊宁
+  email: luozhu2021@gmail.com
+---
+
+# Joyally 3D
+
+先确认最终用途、单位与坐标轴、镜头距离、目标引擎、形变要求和可编辑格式。有合格模型可以直接检查。只有图片时按需向 Image 要多视角参考，不能把参考图当成已经交付的模型。单张风格图交 Image。
+
+## 选用流程
+
+- 道具、场景、拓扑、UV、材质和导出见[三维建模](references/3d-modeling.md)。[Blender 工具](runtime/blender/README.md)含雕刻、重拓扑、烘焙、绑定与质量检查。先在本技能目录执行 `python3 scripts/blender_tools.py` 检查随包工具与本机运行时。
+- 角色、骨骼、表情形变见[角色制作](references/3d-character.md)和[外观比对](references/character-likeness.md)。`python3 scripts/audit_character.py character.vrm --require-speaking` 只检查结构，另需检查变形与身份一致性。
+- 花草、地面和街景使用[自然环境资产](references/natural-environment.md)。在新的后台进程生成独立工程，保存原件和可编辑控制点。
+
+## 交付
+
+在目标运行时重新打开导出物，检查比例、轴向、枢轴、材质、外部贴图和代表性姿态，保留可编辑源与[来源许可](references/3d-sources.md)。缺少运行时或目标设备时说明未验证的部分。
+
+组件嵌入与视觉层级按需交 Design。物体动作可向 Motion 提供骨架、控制点、约束和单位。口播交 Avatar 表情映射与中性姿态，Voice 提供音频。Video 统筹运镜与成片。仅交模型时不加载整套下游技能。

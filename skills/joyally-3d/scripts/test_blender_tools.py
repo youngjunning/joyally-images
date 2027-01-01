@@ -15,7 +15,7 @@ class BlenderBundleTests(unittest.TestCase):
 
     def test_standalone_installation(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / 'joyally-image'
+            root = Path(temp) / 'joyally-3d'
             shutil.copytree(blender_tools.ROOT, root / 'runtime' / 'blender')
             (root / 'scripts').mkdir()
             path = root / 'scripts' / 'blender_tools.py'

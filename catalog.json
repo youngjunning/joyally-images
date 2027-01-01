@@ -2,7 +2,12 @@
   {
     "name": "joyally-image",
     "path": "skills/joyally-image",
-    "summary": "图像搜索与许可核对、图像与漫画制作、真实 3D 资产、Blender 植物与街景和图像验收"
+    "summary": "找图与许可核对、图像与漫画制作、3D 风格插画和像素验收"
+  },
+  {
+    "name": "joyally-3d",
+    "path": "skills/joyally-3d",
+    "summary": "可编辑三维模型、材质、角色骨骼、Blender 植物与街景及资产验收"
   },
   {
     "name": "joyally-diagrams",

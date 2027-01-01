@@ -10,7 +10,7 @@ It can work independently or cooperate with Joyally Writing and Joyally Design. 
 
 [English](#) · [中文](README.zh-CN.md)
 
-For editable 3D plants and street props, see the [Blender environment kit](references/natural-environment.md). It includes five flower forms and two lighting options. Use procedural materials offline or pack local PBR textures. No image API credentials are needed.
+For editable 3D plants and street props, see the [Blender environment kit](https://github.com/youngjunning/joyally-images/blob/main/skills/joyally-3d/references/natural-environment.md) in the separate `joyally-3d` skill. It includes five flower forms and two lighting options. Use procedural materials offline or pack local PBR textures. No image API credentials are needed.
 
 ---
 

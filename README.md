@@ -1,12 +1,13 @@
 # Joyally Images
 
-这里有两组可以独立安装的专业技能。**视觉资产**包括 Image 和 Icons，**信息可视化**包括 Diagrams 和 Charts。按成果选择入口，四个技能平级，使用 Charts、Diagrams 或 Icons 时无需先调用 Image。
+这里维护五个可独立安装的技能。Image 和 3D 制作视觉资产，Diagrams 和 Charts 负责信息可视化。Icons 在专业目录中归 Design，安装来源仍是本仓。按成果选择入口，不必先调用 Image。
 
 例如展示服务延迟时，画请求经过哪些节点用 Diagrams，比较各节点延迟用 Charts。制作可操作的整页仪表盘由 [Joyally Design](https://github.com/youngjunning/joyally-design) 统筹，Charts 验收其中的数据图。浏览器工具栏图标由 Icons 验收，缺少透明源图时再找 Image。
 
 | 技能 | 适用场景 | 交付物 |
 | --- | --- | --- |
-| [joyally-image](skills/joyally-image/SKILL.md) | 找图与许可核对、生图、改图、插画、漫画、角色与 3D 资产 | 图像或模型、所需源文件和资产验收结果 |
+| [joyally-image](skills/joyally-image/SKILL.md) | 找图与许可核对、生图、改图、插画、漫画、角色原画与 3D 风格插画 | 图像、源文件和像素验收结果 |
+| [joyally-3d](skills/joyally-3d/SKILL.md) | 可编辑模型、真实几何体、材质、骨骼和街景 | 工程文件、模型、形变与运行时检查 |
 | [joyally-diagrams](skills/joyally-diagrams/SKILL.md) | 架构图、流程图、思维导图、关系图和交互结构图 | 可编辑的语义源、draw.io、SVG 或交互 HTML |
 | [joyally-charts](skills/joyally-charts/SKILL.md) | 统计图、趋势图、仪表盘中的图表和交互数据可视化 | 数据及来源、图表实现和数据语义验收结果 |
 | [joyally-icons](skills/joyally-icons/SKILL.md) | 产品和导航图标、品牌标记、favicon、扩展和 App 图标 | 图标组件或平台资产、实际尺寸与接入验收结果 |
@@ -22,7 +23,7 @@ npx skills add youngjunning/joyally-images --skill joyally-image
 
 ## 协作
 
-制作真实三维植物与街景时，从 [Blender 自然环境资产](skills/joyally-image/references/natural-environment.md) 开始。可独立生成带近景和街景机位的可编辑花坛，按需将分段控制点交给视频技能。
+制作真实三维植物与街景时，从 [Blender 自然环境资产](skills/joyally-3d/references/natural-environment.md) 开始。可独立生成带近景和街景机位的可编辑花坛，按需将分段控制点交给视频技能。
 
 架构图由 Diagrams 负责节点和连线。需要插画时，Image 提供独立的无字素材层。调用链旁的耗时图由 Charts 根据实测数据交付。扩展图标由 Icons 负责工具栏尺寸和产品接入，需要绘制或调整源图时交给 Image。混合交付按 [协作约定](docs/collaboration.md) 确认主导技能、依赖和验收。
 

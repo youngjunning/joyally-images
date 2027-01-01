@@ -1,5 +1,11 @@
 # 从旧仓库迁移
 
+## 真实三维资产
+
+新安装使用 `npx skills add youngjunning/joyally-images --skill joyally-3d`。建模、角色检查与 Blender 工作坊在 `joyally-3d` 下独立运行。Image 继续处理 3D 风格插画与建模参考图。原 Image 中的 `blender_tools.py`、`audit_character.py` 和 `blender_garden.py` 在两个技能同级安装时转发。分开放置时直接使用 3D 包内同名脚本。先验证新入口，再更新原调用方。需要旧版完整离线包时可从[拆分前的 Image](https://github.com/youngjunning/joyally-images/tree/d902b91/skills/joyally-image)恢复，使用独立目录避免覆盖当前安装。
+
+## 最初的四个技能
+
 Joyally Images 汇集 Image、Diagrams、Charts 和 Icons。技能名保持一致，四个目录直接放在 `skills/` 下。合并 Image 的图像搜索和工具栏源图检查时保留了现行的结构图、数据图和图标分流。结构图示例使用 Diagrams 中的维护版本。
 
 | 原入口 | 现行版本 | 兼容方式 |
