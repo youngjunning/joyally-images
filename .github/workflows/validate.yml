@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: '22'
       - run: python3 scripts/validate.py
+      - run: python3 -m unittest discover -s tests
       - run: python3 -m unittest discover -s skills/joyally-3d/scripts
       - run: python3 skills/joyally-image/scripts/blender_tools.py
       - run: python3 -m pip install -r skills/joyally-image/requirements.txt
