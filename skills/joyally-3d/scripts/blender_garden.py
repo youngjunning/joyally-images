@@ -141,10 +141,90 @@ def material(name, dark, light, *, transmission=0, grain=0, metal=False, maps=No
     return mat
 
 
+def thin_sheet(mat, petal):
+    """Shade from attached longitudinal/lateral coordinates, including after deformation."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    def node(kind, x, y):
+        n = nodes.new("ShaderNode"+kind)
+        n.location = x, y
+        return n
+
+    def math_node(op, a, b, x, y):
+        n = node("Math", x, y)
+        n.operation = op
+        links.new(a, n.inputs[0])
+        if isinstance(b, (float, int)):
+            n.inputs[1].default_value = b
+        else:
+            links.new(b, n.inputs[1])
+        return n.outputs[0]
+
+    attrib = node("Attribute", -2910, 900)
+    attrib.attribute_name = "blade_frame"
+    axes = node("SeparateXYZ", -2700, 900)
+    links.new(attrib.outputs["Vector"], axes.inputs[0])
+    t, lateral, phase = axes.outputs
+    edge = math_node("ABSOLUTE", lateral, 0, -2490, 700)
+    if petal:
+        # Fibres fan out from the attachment. Each ray has its own offset.
+        across = math_node("MULTIPLY", lateral, 26, -2290, 1150)
+        shift = math_node("ADD", phase, t, -2290, 940)
+        line = math_node("ADD", across, shift, -2090, 1150)
+    else:
+        # Arch the secondaries from the midrib to each margin.
+        slant = math_node("POWER", edge, 1.35, -2290, 950)
+        origin = math_node("MULTIPLY", slant, .095, -2090, 950)
+        line = math_node("SUBTRACT", t, origin, -1890, 1150)
+        line = math_node("MULTIPLY", line, 49, -1690, 1150)
+    wave = math_node("COSINE", line, 0, -1490, 1150)
+    positive = math_node("MAXIMUM", wave, 0, -1290, 1150)
+    veins = math_node("POWER", positive, 5, -1090, 1150)
+    if not petal:
+        radius = math_node("MULTIPLY", edge, 18, -1490, 870)
+        rib = math_node("SUBTRACT", radius, 1, -1290, 870)
+        rib = math_node("MULTIPLY", rib, -1, -1090, 870)
+        veins = math_node("MAXIMUM", veins, rib, -890, 1150)
+    relief = math_node("MULTIPLY", veins, .135 if petal else .22, -680, 1150)
+    base = next(n for n in nodes if n.type == "ATTRIBUTE" and n.attribute_name == "pigment")
+    base.location = (-860, 330)
+    pigment = math_node("ADD", base.outputs["Fac"], relief, -470, 330)
+    ramp = next(n for n in nodes if n.type == "VALTORGB")
+    links.new(pigment, ramp.inputs["Fac"])
+
+    # A thin rim admits more light. The midrib and side veins attenuate it.
+    tip = math_node("MULTIPLY", t, .32 if petal else .13, -2190, 500)
+    rim = math_node("MULTIPLY", edge, .17 if petal else .11, -1990, 290)
+    thin = math_node("ADD", tip, rim, -1790, 500)
+    thin = math_node("ADD", thin, .24 if petal else .18, -1590, 500)
+    weight = math_node("SUBTRACT", thin, relief, -410, 700)
+    weight.node.use_clamp = True
+    weight.node.label = "Diffuse transmission"
+    mix = next(n for n in nodes if n.type == "MIX_SHADER")
+    links.new(weight, mix.inputs[0])
+    noise = node("TexNoise", -1090, -150)
+    links.new(attrib.outputs["Vector"], noise.inputs["Vector"])
+    noise.inputs["Scale"].default_value = 34 if petal else 25
+    noise.inputs["Detail"].default_value = 2
+    grain = math_node("MULTIPLY", noise.outputs["Fac"], .31, -850, -150)
+    height = math_node("ADD", grain, relief, -610, -150)
+    bump = node("Bump", -280, -310)
+    bump.inputs["Strength"].default_value = .38
+    bump.inputs["Distance"].default_value = .00009 if petal else .00024
+    links.new(height, bump.inputs["Height"])
+    for n in nodes:
+        if n.type in {"BSDF_PRINCIPLED", "BSDF_TRANSLUCENT"}:
+            links.new(bump.outputs["Normal"], n.inputs["Normal"])
+    mat["blade_detail"] = True
+
+
 def blades(name, mat, rng, count, *, petals=False, opening=.2, clover=False):
     """Sweep lobed, ribbed strips in a local radial frame. +Z points out of the flower."""
     verts, faces, weights = [], [], []
     rows, cols = (14, 12) if petals else (16, 6)
+    detail = mat.get("blade_detail", False)
+    coordinates = []
+    if detail and petals:
+        rows, cols = 18, 18
     for i in range(count):
         angle = tau*i/count + rng.uniform(-.07, .07)
         length = rng.uniform(.76, 1.03)
@@ -168,6 +248,10 @@ def blades(name, mat, rng, count, *, petals=False, opening=.2, clover=False):
                     z = (.022 + bend*t*t + .082*sin(pi*t) + w*(.29*v*v + twist*t*v)
                          + .014*sin(4*pi*v)*t)
                     weight = .11 + tone*(.75*t**.7 + .09*cos(4*pi*v))
+                    if detail:
+                        w *= 1 + .13*v*sin(13*angle) + .04*sin(12*t+angle*7)
+                        z += .052*t**3*sin(8*angle+3*v) + .017*t*t*cos(13*v+angle)
+                        weight -= .065
                 else:
                     w = width * (.024 + sin(pi*t)**.82) * (1 + .09*cos(32*t))
                     r = length*t
@@ -175,10 +259,16 @@ def blades(name, mat, rng, count, *, petals=False, opening=.2, clover=False):
                     weight = tone*(.4 + .21*t + .18*(k == cols//2) + .07*cos(42*t-4*abs(v)))
                 verts.append((r*cos(angle)-w*v*sin(angle), r*sin(angle)+w*v*cos(angle), z))
                 weights.append(weight)
+                if detail:
+                    coordinates.extend((t, v, angle))
                 n = len(verts)-1
                 if j and k:
                     faces.append((n-cols-2, n-1, n, n-cols-1))
-    return mesh(name, verts, faces, mat, weights)
+    data = mesh(name, verts, faces, mat, weights)
+    if detail:
+        frame = data.attributes.new("blade_frame", "FLOAT_VECTOR", "POINT")
+        frame.data.foreach_set("vector", coordinates)
+    return data
 
 
 def bell(mat, openness):
@@ -221,20 +311,25 @@ def centre(mat):
     return mesh("Florets", vertices, faces, mat, weights)
 
 
-def kit(seed):
+def kit(seed, botanical_detail=False):
     rng = Random(seed)
     foliage = material("Sage", (.004, .029, .012), (.16, .35, .044), transmission=.24)
     blue = material("Cornflower", (.009, .009, .092), (.17, .42, .98), transmission=.36)
     periwinkle = material("Periwinkle", (.027, .021, .14), (.44, .48, 1), transmission=.32)
     ivory = material("Ivory", (.36, .16, .025), (.98, .96, .82), transmission=.32)
+    # Buds use a different topology without the blade coordinate attribute.
+    bud = blue.copy() if botanical_detail else blue
+    if botanical_detail:
+        for mat in (foliage, blue, ivory):
+            thin_sheet(mat, mat != foliage)
     pollen = material("Amber", (.081, .018, .003), (1, .56, .025))
     stalk = material("Stem", (.02, .055, .008), (.17, .28, .04), grain=15)
     ring = [(cos(k*tau/8), sin(k*tau/8)) for k in range(8)]
     stem = mesh("Stalk", [(x, y, z) for z in (-.01, 1.01) for x, y in ring],
                 [(k, (k+1)%8, (k+1)%8+8, k+8) for k in range(8)], stalk)
     return {
-        "stem": stem, "centre": centre(pollen),
-        "bell": bell(periwinkle, 1), "bud": bell(blue, .04),
+        "stem": stem, "centre": centre(pollen), "detail_seed": seed if botanical_detail else None,
+        "bell": bell(periwinkle, 1), "bud": bell(bud, .04),
         "spray": blades("Star", ivory, Random(seed), 5, petals=True, opening=.36),
         "calyx": mesh("Calyx", [(0, 0, -.09)] + [(.22*x, .22*y, .106) for x, y in ring],
                       [(0, (k+1)%8+1, k+1) for k in range(8)], stalk),
@@ -268,6 +363,8 @@ def plant(parts, index, origin, height, white=False, *, form=None):
         raise ValueError(f"Unknown flower form: {form}")
     white = form in {"daisy", "spray"}
     rng = Random(index)
+    # A separate stream preserves placement, stems and the primary motion.
+    variation = Random(f"{parts['detail_seed']}/{index}") if parts.get("detail_seed") is not None else None
     controls = []
     unit = height / 4
     for j in range(4):
@@ -281,6 +378,10 @@ def plant(parts, index, origin, height, white=False, *, form=None):
             leaf = place("Leaf", rng.choice(parts["leaf"]), (0, 0, unit*(k+.25)/3), root)
             leaf.rotation_euler.z = index + 2.4*(k + 3*j)
             leaf.scale *= height*rng.uniform(.15, .36)*(1-.18*j)
+            if variation:
+                leaf.scale.y *= variation.uniform(.73, 1.41)
+                leaf.rotation_euler.x = variation.uniform(-.34, .34)
+                leaf.rotation_euler.y = variation.uniform(-.17, .17)
     head = place(f"Flower.{index}", None, (0, 0, unit), controls[-1])
     head["form"] = form
     head.rotation_euler = (rng.uniform(.15, 1.04), rng.uniform(-.57, .57), 0)
@@ -298,9 +399,16 @@ def plant(parts, index, origin, height, white=False, *, form=None):
         spray(parts, head, rng)
         return controls
     rays = parts["white" if white else "blue"]
-    place("Outer", rng.choice(rays), (0, 0, 0), head)
+    outer = rng.choice(rays)
+    if variation:
+        outer = blades("Daisy" if white else "Corolla", outer.materials[0], variation,
+                       variation.randint(9, 14) if white else variation.randint(14, 21),
+                       petals=True, opening=variation.uniform(-.09, .37))
+    place("Outer", outer, (0, 0, 0), head)
     if not white:
-        inner = place("Inner", rays[1], (0, 0, .016), head)
+        core = (blades("Corolla", rays[1].materials[0], variation, variation.randint(10, 15),
+                       petals=True, opening=variation.uniform(.23, .55)) if variation else rays[1])
+        inner = place("Inner", core, (0, 0, .016), head)
         inner.rotation_euler.z = .17
         inner.scale *= .73
     place("Heart", parts["centre"], (0, 0, .032), head)
@@ -416,8 +524,8 @@ def litter(parts, seed):
         item.location.z -= item.scale.z*min(v.co.z for v in data.vertices)
 
 
-def garden(seed, surfaces=None):
-    parts = kit(seed)
+def garden(seed, surfaces=None, botanical_detail=False):
+    parts = kit(seed, botanical_detail)
     rng = Random(seed)
     streetscape(rng, surfaces)
     scatter = Random(seed+107)
@@ -508,7 +616,7 @@ def lighting(parts, seed):
             leaf.visible_camera = False
 
 
-def build(out, seed, maps=None, look="neutral"):
+def build(out, seed, maps=None, look="neutral", botanical_detail=False):
     if not bpy.app.background or bpy.data.filepath:
         raise RuntimeError("Use a new background process with --factory-startup and no input")
     if out.exists():
@@ -527,7 +635,8 @@ def build(out, seed, maps=None, look="neutral"):
     sky = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
     sky.inputs[0].default_value = (.33, .45, .69, 1)
     scene["garden_seed"] = seed
-    parts = garden(seed, surfaces)
+    scene["botanical_detail"] = botanical_detail
+    parts = garden(seed, surfaces, botanical_detail)
     lighting(parts, seed)
     scene["garden_look"] = look
     if look == "sunbreak":
@@ -551,5 +660,8 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=27)
     parser.add_argument("--maps", type=Path, help="Local directory of the nine Poly Haven maps")
     parser.add_argument("--look", choices=("neutral", "sunbreak"), default="neutral")
+    parser.add_argument("--botanical-detail", action="store_true",
+                        help="Vary each flower and shade the veins of thin plant surfaces")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    build(args.out.resolve(), args.seed, args.maps.resolve() if args.maps else None, args.look)
+    build(args.out.resolve(), args.seed, args.maps.resolve() if args.maps else None, args.look,
+          args.botanical_detail)

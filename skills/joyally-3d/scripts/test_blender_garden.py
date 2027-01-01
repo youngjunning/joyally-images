@@ -22,6 +22,7 @@ assert bpy.data.objects['Kerb'].modifiers[0].type == 'BEVEL'
 assert bpy.data.objects['Outer'].data.attributes['pigment'].domain == 'POINT'
 assert any(n.type == 'BSDF_TRANSLUCENT' for n in bpy.data.materials['Cornflower'].node_tree.nodes)
 assert s['garden_look'] == 'neutral'
+assert not s['botanical_detail'] and 'blade_frame' not in s.objects['Outer'].data.attributes
 forms = {bpy.data.objects[f'Flower.{i}']['form'] for i in range(100)}
 assert forms == {'cornflower', 'bell', 'bud', 'spray', 'daisy'}
 assert bpy.data.objects['Handle'].parent == bpy.data.objects['Flower pail']
@@ -48,6 +49,22 @@ assert bpy.data.objects['Flower.121']['form'] == 'daisy'
 PACKED = """
 import bpy
 s = bpy.context.scene
+assert s['botanical_detail']
+for obj in ('Outer', 'Inner', 'Leaf', 'Grass', 'Clover', 'Star'):
+    data = s.objects[obj].data
+    frame = data.attributes['blade_frame']
+    assert frame.domain == 'POINT' and len(frame.data) == len(data.vertices)
+    assert min(v.vector.x for v in frame.data) == 0 and max(v.vector.x for v in frame.data) == 1
+    tree = data.materials[0].node_tree
+    nodes = {n.type:n for n in tree.nodes}
+    weight = nodes['MIX_SHADER'].inputs[0].links[0].from_node
+    assert weight.operation == 'SUBTRACT' and weight.use_clamp
+    for name in ('BSDF_PRINCIPLED', 'BSDF_TRANSLUCENT'):
+        assert nodes[name].inputs['Normal'].links[0].from_node.type == 'BUMP'
+for obj in ('Bud', 'Bell'):
+    assert not s.objects[obj].data.materials[0].get('blade_detail')
+outer = [o.data for o in s.objects if o.name.partition('.')[0] == 'Outer']
+assert len(set(outer)) == len(outer) and len({len(m.vertices) for m in outer}) >= 3
 assert s['garden_look'] == 'sunbreak' and s.view_settings.look == 'AgX - Medium High Contrast'
 for name in ('Concrete', 'Earth', 'Asphalt'):
     nodes = bpy.data.materials[name].node_tree.nodes
@@ -73,7 +90,7 @@ class GardenTests(unittest.TestCase):
             out = folder / "garden"
             base = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
             cmd = base + ["-P", str(SCRIPT), "--", "--out", str(out), "--maps", str(maps),
-                          "--look", "sunbreak"]
+                          "--look", "sunbreak", "--botanical-detail"]
             missing = subprocess.run(cmd, capture_output=True)
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn(b"cracked_concrete_diff_2k.jpg", missing.stdout + missing.stderr)

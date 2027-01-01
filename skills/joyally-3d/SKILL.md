@@ -14,7 +14,7 @@ metadata:
 
 - 道具、场景、拓扑、UV、材质和导出见[三维建模](references/3d-modeling.md)。[Blender 工具](runtime/blender/README.md)含雕刻、重拓扑、烘焙、绑定与质量检查。先在本技能目录执行 `python3 scripts/blender_tools.py` 检查随包工具与本机运行时。
 - 角色、骨骼、表情形变见[角色制作](references/3d-character.md)和[外观比对](references/character-likeness.md)。`python3 scripts/audit_character.py character.vrm --require-speaking` 只检查结构，另需检查变形与身份一致性。
-- 花草、地面和街景使用[自然环境资产](references/natural-environment.md)。在新的后台进程生成独立工程，保存原件和可编辑控制点。
+- 花草、地面和街景使用[自然环境资产](references/natural-environment.md)。近摄时可用 `--botanical-detail` 增加花瓣透光变化、叶脉和单株形态差异。在新的后台进程生成独立工程，保存原件和可编辑控制点。
 
 ## 交付
 
