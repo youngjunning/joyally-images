@@ -466,6 +466,20 @@ def block(name, xyz, dimensions, mat, bevel):
     return obj
 
 
+def weather_kerbs(blocks):
+    """Add editable relief to fresh bevelled kerbs in the metre-scale study."""
+    wear = bpy.data.textures.new("Weathered aggregate", "CLOUDS")
+    wear.noise_scale = .06
+    for obj in blocks:
+        sub = obj.modifiers.new("Edge subdivisions", "SUBSURF")
+        sub.subdivision_type = "SIMPLE"
+        sub.levels, sub.render_levels = 2, 4
+        pits = obj.modifiers.new("Pitted surface", "DISPLACE")
+        pits.texture = wear
+        pits.texture_coords = "GLOBAL"
+        pits.strength = .021
+
+
 def streetscape(rng, surfaces=None):
     surfaces = surfaces or {}
     stone = material("Concrete", (.05, .049, .04), (.45, .395, .31), grain=6,
@@ -679,7 +693,8 @@ def lighting(parts, seed):
             leaf.visible_camera = False
 
 
-def build(out, seed, maps=None, look="neutral", botanical_detail=False, clusters=False):
+def build(out, seed, maps=None, look="neutral", botanical_detail=False, clusters=False,
+          weathered_kerbs=False):
     if not bpy.app.background or bpy.data.filepath:
         raise RuntimeError("Use a new background process with --factory-startup and no input")
     if out.exists():
@@ -700,6 +715,8 @@ def build(out, seed, maps=None, look="neutral", botanical_detail=False, clusters
     scene["garden_seed"] = seed
     scene["botanical_detail"] = botanical_detail
     parts = garden(seed, surfaces, botanical_detail)
+    if weathered_kerbs:
+        weather_kerbs(obj for obj in scene.objects if obj.name.partition(".")[0] == "Kerb")
     if clusters:
         underplant(parts, seed, [(-1.1, .18, .78, .42, 12), (-.33, .46, .83, .34, 9),
                                  (.35, -.06, .7, .31, 11), (1.14, .22, .91, .43, 14)])
@@ -729,6 +746,7 @@ if __name__ == "__main__":
     parser.add_argument("--botanical-detail", action="store_true",
                         help="Vary each flower and shade the veins of thin plant surfaces")
     parser.add_argument("--clusters", action="store_true", help="Add four drifts of shorter flowers")
+    parser.add_argument("--weathered-kerbs", action="store_true", help="Add relief to the bevelled kerbs")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     build(args.out.resolve(), args.seed, args.maps.resolve() if args.maps else None, args.look,
-          args.botanical_detail, args.clusters)
+          args.botanical_detail, args.clusters, args.weathered_kerbs)

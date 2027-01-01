@@ -18,7 +18,7 @@ assert s.camera.name == 'Street' and bpy.data.objects['Portrait'].type == 'CAMER
 assert s['garden_seed'] == 42
 assert not bpy.utils.blend_paths()
 assert bpy.data.objects['Slot'].data.materials[0].name == 'Cast iron'
-assert bpy.data.objects['Kerb'].modifiers[0].type == 'BEVEL'
+assert [m.type for m in bpy.data.objects['Kerb'].modifiers] == ['BEVEL']
 assert bpy.data.objects['Outer'].data.attributes['pigment'].domain == 'POINT'
 assert any(n.type == 'BSDF_TRANSLUCENT' for n in bpy.data.materials['Cornflower'].node_tree.nodes)
 assert s['garden_look'] == 'neutral'
@@ -88,6 +88,33 @@ for name in ('Concrete', 'Earth', 'Asphalt'):
 
 @unittest.skipUnless(BLENDER, "Set BLENDER for standalone asset checks")
 class GardenTests(unittest.TestCase):
+    def test_weathered_kerbs(self):
+        with TemporaryDirectory() as temp:
+            base = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
+            out = Path(temp) / "bed"
+            subprocess.run(base + ["-P", str(SCRIPT), "--", "--out", str(out),
+                                   "--weathered-kerbs"], check=True)
+            subprocess.run(base + [str(out / "garden.blend"), "--python-expr", """
+import bpy
+s = bpy.context.scene
+kerbs = [o for o in s.objects if o.name.partition('.')[0] == 'Kerb']
+assert len(kerbs) == 13
+assert {o for o in s.objects if any(m.type == 'DISPLACE' for m in o.modifiers)} == set(kerbs)
+for o in kerbs:
+    assert [m.type for m in o.modifiers] == ['BEVEL', 'SUBSURF', 'DISPLACE']
+    bevel, sub, pits = o.modifiers
+    assert sub.subdivision_type == 'SIMPLE' and sub.render_levels == 4
+    assert pits.texture_coords == 'GLOBAL' and pits.texture == kerbs[0].modifiers[-1].texture
+o = kerbs[0]
+def vertices():
+    return [v.co.copy() for v in o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices]
+with_pits = vertices()
+o.modifiers[-1].show_viewport = False
+smooth = vertices()
+assert len(with_pits) == len(smooth) > 8
+assert .001 < max((a-b).length for a,b in zip(with_pits, smooth)) < .011
+"""], check=True)
+
     def test_local_maps_and_missing_input(self):
         with TemporaryDirectory() as temp:
             folder = Path(temp)
