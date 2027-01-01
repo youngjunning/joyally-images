@@ -46,10 +46,13 @@ def flex(obj, x, seed, period, *, petal, start=1, axial=False):
     for i in range(2):
         key = obj.shape_key_add(name=f"Flutter {i+1}", from_mix=False)
         key.slider_min = -1.0
-        for source, target in zip(base.data, key.data):
-            target.co = flap(source.co, i*tau/4, petal=petal)
-            if axial:
-                target.co.xy = source.co.xy
+        # Per-vertex RNA writes repeatedly invalidate every object using a key.
+        coordinates = []
+        for source in base.data:
+            co = source.co
+            moved = flap(co, i*tau/4, petal=petal)
+            coordinates.extend((co.x, co.y, moved[2]) if axial else moved)
+        key.data.foreach_set("co", coordinates)
         for frame in range(period+1):
             key.value = response(frame, period, x, offset, petal=petal)[i]
             if not key.keyframe_insert(data_path="value", frame=start+frame):
@@ -127,8 +130,11 @@ def bake_contact(outer, inner, x, start, period):
     for ray in np.flatnonzero(lifts.max(axis=0) > 0):
         key = inner.shape_key_add(name=f"Contact {ray+1}", from_mix=False)
         key.slider_max = 2
-        for index in np.flatnonzero(rays == ray):
-            key.data[int(index)].co.z += lever[index]/inner.scale.z
+        coords = np.empty(len(key.data)*3, dtype=np.float32)
+        key.data.foreach_get("co", coords)
+        mask = rays == ray
+        coords[2::3][mask] += lever[mask]/inner.scale.z
+        key.data.foreach_set("co", coords)
         for f in range(period+1):
             key.value = lifts[f % period, ray]
             if not key.keyframe_insert(data_path="value", frame=start+f):
@@ -137,8 +143,8 @@ def bake_contact(outer, inner, x, start, period):
     inner["contact_frames"] = int(np.count_nonzero(lifts.max(axis=1) > 0))
 
 
-def primary_wind(scene, period=96):
-    """Rig the original 88 planted stems, 12 cut flowers and 9 shadow casters."""
+def primary_wind(scene, period=96, dapple=False):
+    """Rig the garden, optional underplanting and nine shadow casters."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from breeze import bake_breeze
     if "garden_seed" not in scene or "Flower.0" not in scene.objects:
@@ -146,12 +152,25 @@ def primary_wind(scene, period=96):
     scene.frame_start, scene.frame_end = 1, period
     scene.render.fps, scene.render.fps_base = 24, 1
     scene.frame_set(1)
-    for i in range(100):
+    for i in range(100 + scene.get("cluster_stems", 0)):
         controls = [scene.objects[f"Stem.{i}.{j}"] for j in range(4)]
-        strength = controls[1].location.z * (4.4 if i < 88 else 2.2)
+        strength = controls[1].location.z * (2.2 if 88 <= i < 100 else 4.4)
         bake_breeze(controls, controls[0].matrix_world.translation.x, i, period, strength=strength)
     for i in range(9):
-        bake_breeze([scene.objects[f"Shade.{i}"]], (i-4)*.68, i, period, strength=1.45)
+        pivot = scene.objects[f"Shade.{i}"]
+        x = (i-4)*.68
+        bake_breeze([pivot], x, i, period, strength=1.45)
+        if dapple:
+            # Branch translation carries the whole leaf group, including leaves
+            # close to its pivot. Follow the same travelling gust as the stems.
+            rest = pivot.location.copy()
+            for frame in range(period+1):
+                phase = tau*((frame % period)/period - x/4 - .035)
+                gust = (.5 + .5*sin(phase))**3
+                pivot.location.x = rest.x + .32*(gust-.3125) + .041*sin(2*phase+i)
+                pivot.location.y = rest.y + .074*sin(phase+i) + .023*sin(3*phase)
+                if not pivot.keyframe_insert(data_path="location", frame=1+frame):
+                    raise RuntimeError(f"Could not key {pivot.name}")
 
 
 def garden_detail(scene, contact=False):
@@ -258,6 +277,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--glow", type=float, default=.68)
     parser.add_argument("--contact", action="store_true", help="Resolve detailed cornflower layers")
+    parser.add_argument("--dapple", action="store_true", help="Add lateral canopy sway with --from-static")
     parser.add_argument("--frames", type=int, help="Length of the new wind cycle with --from-static")
     parser.add_argument("--from-static", action="store_true",
                         help="Bake primary wind first on an untouched garden.blend")
@@ -274,10 +294,12 @@ def main():
         parser.error("Use --frames >= 2 with --from-static")
     if args.contact and not scene.get("botanical_detail"):
         parser.error("Use --contact with a fresh --botanical-detail garden")
+    if args.dapple and not args.from_static:
+        parser.error("Use --dapple with --from-static")
     if args.glow:
         diffusion(scene, args.glow)
     if args.from_static:
-        primary_wind(scene, args.frames or 96)
+        primary_wind(scene, args.frames or 96, dapple=args.dapple)
     print("Local meshes and tufts:", garden_detail(scene, args.contact))
     scene.render.filepath = "//detail-frames/"
     remap = bool(bpy.utils.blend_paths(packed=False))

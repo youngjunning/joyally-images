@@ -16,6 +16,41 @@ BLENDER = os.environ.get("BLENDER") or shutil.which("blender")
 
 
 class BotanicalTests(unittest.TestCase):
+    @unittest.skipUnless(BLENDER, "Set BLENDER for clustered planting and dappled shade")
+    def test_cluster_wind(self):
+        with TemporaryDirectory() as tmp:
+            base = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
+            out = Path(tmp) / "bed"
+            subprocess.run(base + ["-P", str(SCRIPTS / "blender_garden.py"), "--",
+                                   "--clusters", "--out", str(out)], check=True)
+            wind = out / "wind.blend"
+            cmd = base + [str(out / "garden.blend"), "-P", str(SCRIPTS / "botanical_motion.py"),
+                          "--", "--out", str(wind), "--dapple", "--glow", "0"]
+            self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+            self.assertFalse(wind.exists())
+            subprocess.run(cmd + ["--from-static", "--frames", "16"], check=True)
+            subprocess.run(base + [str(wind), "--python-expr", """
+import bpy
+s = bpy.context.scene
+assert s["cluster_stems"] == 46 and "Flower.146" not in s.objects
+for i in range(100, 146):
+    assert s.objects[f"Stem.{i}.0"].animation_data.action
+    assert s.objects[f"Flower.{i}"]["form"] in ("spray", "cornflower")
+assert s.objects["Stem.99.0"].parent == s.objects["Flower pail"]
+for i in range(9):
+    p = s.objects[f"Shade.{i}"]
+    samples = []
+    heads = []
+    for frame in range(1,18):
+        s.frame_set(frame)
+        samples.append(p.location.copy())
+        heads.append(s.objects["Flower.145"].matrix_world.translation.copy())
+    assert (samples[0]-samples[-1]).length < 1e-6
+    assert max(v.x for v in samples)-min(v.x for v in samples) > .2
+    assert (heads[0]-heads[-1]).length < 1e-6
+    assert max((v-heads[0]).length for v in heads) > .001
+"""], check=True)
+
     @unittest.skipUnless(BLENDER, "Set BLENDER for contact verification")
     def test_contact(self):
         with TemporaryDirectory() as tmp:

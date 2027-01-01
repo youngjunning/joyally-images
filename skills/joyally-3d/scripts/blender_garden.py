@@ -621,6 +621,29 @@ def garden(seed, surfaces=None, botanical_detail=False):
     return parts
 
 
+def underplant(parts, seed, patches):
+    """Add clustered stems to a fresh garden. Patches are (x, y, height, radius, count)."""
+    scene = bpy.context.scene
+    if "cluster_stems" in scene:
+        raise ValueError("Add all patches in one pass on the static garden")
+    rng = Random(f"patches/{seed}")
+    index = 100  # 88 existing roots and 12 stems in the pail
+    for x, y, height, radius, count in patches:
+        offset = rng.uniform(0, tau)
+        for j in range(count):
+            # A jittered spiral keeps the core tall and the perimeter irregular.
+            angle = offset + j*2.39996 + rng.uniform(-.24, .24)
+            r = sqrt((j+rng.random())/count)
+            origin = (x+radius*r*cos(angle), y+radius*r*sin(angle), 0)
+            form = "spray" if j % 5 == 4 else "cornflower"
+            h = height*(1-.29*r*r)*rng.uniform(.87, 1.1)
+            if form == "spray":
+                h *= .63
+            plant(parts, index, origin, h, form=form)
+            index += 1
+    scene["cluster_stems"] = index-100
+
+
 def aim(name, position, target, lens, stop):
     camera = place(name, bpy.data.cameras.new(name), position)
     camera.rotation_euler = (Vector(target)-camera.location).to_track_quat("-Z", "Y").to_euler()
@@ -656,7 +679,7 @@ def lighting(parts, seed):
             leaf.visible_camera = False
 
 
-def build(out, seed, maps=None, look="neutral", botanical_detail=False):
+def build(out, seed, maps=None, look="neutral", botanical_detail=False, clusters=False):
     if not bpy.app.background or bpy.data.filepath:
         raise RuntimeError("Use a new background process with --factory-startup and no input")
     if out.exists():
@@ -677,6 +700,9 @@ def build(out, seed, maps=None, look="neutral", botanical_detail=False):
     scene["garden_seed"] = seed
     scene["botanical_detail"] = botanical_detail
     parts = garden(seed, surfaces, botanical_detail)
+    if clusters:
+        underplant(parts, seed, [(-1.1, .18, .78, .42, 12), (-.33, .46, .83, .34, 9),
+                                 (.35, -.06, .7, .31, 11), (1.14, .22, .91, .43, 14)])
     lighting(parts, seed)
     scene["garden_look"] = look
     if look == "sunbreak":
@@ -702,6 +728,7 @@ if __name__ == "__main__":
     parser.add_argument("--look", choices=("neutral", "sunbreak"), default="neutral")
     parser.add_argument("--botanical-detail", action="store_true",
                         help="Vary each flower and shade the veins of thin plant surfaces")
+    parser.add_argument("--clusters", action="store_true", help="Add four drifts of shorter flowers")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     build(args.out.resolve(), args.seed, args.maps.resolve() if args.maps else None, args.look,
-          args.botanical_detail)
+          args.botanical_detail, args.clusters)
