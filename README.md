@@ -27,6 +27,6 @@ npx skills add youngjunning/joyally-images --skill joyally-image
 
 架构图由 Diagrams 负责节点和连线。需要插画时，Image 提供独立的无字素材层。调用链旁的耗时图由 Charts 根据实测数据交付。扩展图标由 Icons 负责工具栏尺寸和产品接入，需要绘制或调整源图时交给 Image。混合交付按 [协作约定](docs/collaboration.md) 确认主导技能、依赖和验收。
 
-[Joyally Design](https://github.com/youngjunning/joyally-design) 提供整体布局、品牌和视觉设计。[Joyally Theme](https://github.com/youngjunning/joyally-skills/tree/main/skills/design/joyally-theme) 提供整套产品主题。[Joyally Image 官网](https://images.youngjunning.com/) 提供图像制作和架构图指南。
+[Joyally Design](https://github.com/youngjunning/joyally-design) 负责整体布局、品牌和视觉设计，也提供[整套产品主题制作指南](https://github.com/youngjunning/joyally-design/blob/main/references/theme-creation.md)。[Joyally Image 官网](https://images.youngjunning.com/) 提供图像制作和架构图指南。
 
 技能目录另见 [catalog.json](catalog.json)。旧入口见[迁移说明](docs/migration.md)，来源与许可证见[第三方说明](THIRD_PARTY.md)。
