@@ -28,6 +28,25 @@ bake_breeze(controls, x=root_x, seed=plant_id, period=96,
 
 `x` 是根部沿风向的投影，`travel` 是一个循环内阵风前进的距离，两者单位一致。相隔一个场景单位、`travel=4` 时，同一阵风相差四分之一周期。各株用稳定且不同的种子，保留共同的阵风，再叠加小幅错相。每个控制点绕局部 Y 写旋转关键帧，位置和段长不变。改变参数时从未烘焙的副本重做。远景密集植被先测实例与关键帧开销，必要时用顶点权重和着色器共用风场。
 
+## 双层蓝花接触检查
+
+使用当前版本生成的详细花园和 Blender 自带的 NumPy。进入技能根目录，设置 `BLENDER` 为可执行文件、`OUT` 为尚不存在的绝对目录。下面以固定机位的 7 秒、24 fps 片段为例。
+
+```sh
+set -eu
+: "${BLENDER:?set Blender executable}" "${OUT:?set new output directory}"
+"$BLENDER" -b --factory-startup --python-exit-code 1 \
+  -P scripts/blender_garden.py -- --out "$OUT" --botanical-detail --look sunbreak
+"$BLENDER" -b "$OUT/garden.blend" --python-exit-code 1 \
+  -P scripts/botanical_motion.py -- --from-static --frames 168 --contact --out "$OUT/wind.blend"
+"$BLENDER" -b "$OUT/wind.blend" --python-exit-code 1 -P scripts/audit_petal_contact.py
+```
+
+- `--frames` 只和 `--from-static` 一起使用。交付 1–168 帧，169 仅用于闭环检查。用户提供录屏时先区分播放器总时长、横竖屏切换、重播和原镜头的切点。用路沿或花器核对相机是否移动。
+- `--contact` 保持花瓣在花头局部 XY 平面的投影，沿 Z 轴弯曲。对投影包围盒相交的面片，用外层最高点约束内层各顶点，按瓣写入 `Contact` 形态键。花瓣根部固定，单向支撑可能产生额外间距。碰到固定根部或修正过大时，先检查层间距与张角再从静态副本重做。
+- [检查脚本](../scripts/audit_petal_contact.py) 暂时禁用接触键后再按保存状态复测。每朵每帧计一次，`without_contact` 与 `as_saved` 分别给出检测到的交叉次数和首个位置。保存状态仍有交叉时命令失败。脚本不写回工程。
+- 限生成器的双层蓝花，内外层网格需保持原有拓扑与局部坐标。只检查整数帧的层间网格相交，不覆盖同层自碰撞、相邻植株、花心、亚帧、摩擦或双向材料动力学。切换风参数、网格或时长后要重新烘焙和验收。
+
 ## 从静态花园到局部风动
 
 使用 Blender 5.2.1 和本技能的 [花园生成器](../scripts/blender_garden.py)。输入为它生成的原始花园，包含 88 株地栽、12 枝切花和 9 个投影控制点。内置 meadow 练习、任意同名物件和导入的 GLB 不适用。进入本 Skill，设置 `OUT` 为不存在的绝对目录。以下命令生成可编辑副本和近景检查帧。

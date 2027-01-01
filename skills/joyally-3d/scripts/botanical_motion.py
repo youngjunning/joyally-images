@@ -34,7 +34,7 @@ def response(frame, period, x, offset, *, petal, travel=4.0):
     return gain*cos(wave), gain*sin(wave)
 
 
-def flex(obj, x, seed, period, *, petal, start=1):
+def flex(obj, x, seed, period, *, petal, start=1, axial=False):
     """Add local keys to an unrigged, normalized petal disc or individual leaf."""
     if (obj.type != "MESH" or obj.library or obj.data.library or obj.data.shape_keys
             or obj.modifiers or not isinstance(period, int) or period < 2):
@@ -48,30 +48,113 @@ def flex(obj, x, seed, period, *, petal, start=1):
         key.slider_min = -1.0
         for source, target in zip(base.data, key.data):
             target.co = flap(source.co, i*tau/4, petal=petal)
+            if axial:
+                target.co.xy = source.co.xy
         for frame in range(period+1):
             key.value = response(frame, period, x, offset, petal=petal)[i]
             if not key.keyframe_insert(data_path="value", frame=start+frame):
                 raise RuntimeError(f"Could not key {obj.name}")
 
 
-def primary_wind(scene):
+def contact_lifts(lower_xy, upper_xy, lower_z, upper_z, lower_faces, upper_faces, rays, lever):
+    """Conservative projected quad pairs. Coordinates share the flower's local frame."""
+    import numpy as np
+    from collections import defaultdict
+
+    def boxes(xy, faces):
+        points = xy[faces]
+        return points.min(axis=1), points.max(axis=1)
+
+    def cells(lo, hi):
+        for x in range(int(lo[0]), int(hi[0])+1):
+            for y in range(int(lo[1]), int(hi[1])+1):
+                yield x, y
+
+    grid = defaultdict(list)
+    low, high = boxes(lower_xy, lower_faces)
+    for i, (a, b) in enumerate(zip(np.floor(low*20), np.floor(high*20))):
+        for cell in cells(a, b):
+            grid[cell].append(i)
+    bottom, top = boxes(upper_xy, upper_faces)
+    pairs = [(i, j) for j, (a, b) in enumerate(zip(np.floor(bottom*20), np.floor(top*20)))
+             for i in {index for cell in cells(a, b) for index in grid[cell]}]
+    lifts = np.zeros((len(lower_z), int(rays.max())+1))
+    if not pairs:
+        return lifts
+    i, j = np.asarray(pairs).T
+    valid = ((high[i] >= bottom[j]) & (low[i] <= top[j])).all(axis=1)
+    i, j = i[valid], j[valid]
+    # A lower face's highest point bounds the entire contact patch. Require
+    # all four upper vertices to clear it, even between vertex samples.
+    for frame, (lower, upper) in enumerate(zip(lower_z, upper_z)):
+        ceiling = np.full(len(upper_faces), -np.inf)
+        np.maximum.at(ceiling, j, lower[lower_faces].max(axis=1)[i])
+        gap = ceiling[:, None] + .002 - upper[upper_faces]
+        active = gap > 0
+        vertices = upper_faces[active]
+        if (lever[vertices] <= 0).any():
+            raise ValueError("Contact reaches a pinned petal base")
+        np.maximum.at(lifts[frame], rays[vertices], gap[active]/lever[vertices])
+    return lifts
+
+
+def bake_contact(outer, inner, x, start, period):
+    """One-way contact along flower Z. The outer whorl supports each inner ray."""
+    import numpy as np
+
+    def layer(obj):
+        coords = np.array([tuple(v.co) for v in obj.data.vertices])
+        keys = obj.data.shape_keys.key_blocks
+        modes = np.array([[p.co.z for p in k.data] for k in list(keys)[1:3]]) - coords[:, 2]
+        transform = np.array(obj.matrix_local)
+        if (np.abs(transform[2, :2]).max() > 1e-6 or np.abs(transform[:2, 2]).max() > 1e-6
+                or transform[2, 2] <= 0):
+            raise ValueError("Expected parallel local petal layers")
+        xy = coords[:, :2] @ transform[:2, :2].T + transform[:2, 3]
+        phase = Random(obj.name).random()*tau
+        weights = np.array([response(f, period, x, phase, petal=True) for f in range(period)])
+        z = (coords[:, 2] + weights @ modes)*transform[2, 2] + transform[2, 3]
+        return xy, z, np.array([tuple(p.vertices) for p in obj.data.polygons])
+
+    a, za, fa = layer(outer)
+    b, zb, fb = layer(inner)
+    frame = inner.data.attributes["blade_frame"]
+    _, rays = np.unique([p.vector.z for p in frame.data], return_inverse=True)
+    lever = np.maximum(0, np.linalg.norm(b, axis=1) - .25*inner.scale.z)
+    lifts = contact_lifts(a, b, za, zb, fa, fb, rays, lever)
+    if not np.isfinite(lifts).all() or lifts.max() > 2:
+        raise ValueError("Excessive contact correction, inspect the source flower")
+    for ray in np.flatnonzero(lifts.max(axis=0) > 0):
+        key = inner.shape_key_add(name=f"Contact {ray+1}", from_mix=False)
+        key.slider_max = 2
+        for index in np.flatnonzero(rays == ray):
+            key.data[int(index)].co.z += lever[index]/inner.scale.z
+        for f in range(period+1):
+            key.value = lifts[f % period, ray]
+            if not key.keyframe_insert(data_path="value", frame=start+f):
+                raise RuntimeError("Could not bake petal contact")
+    inner["contact_peak"] = float(lifts.max())
+    inner["contact_frames"] = int(np.count_nonzero(lifts.max(axis=1) > 0))
+
+
+def primary_wind(scene, period=96):
     """Rig the original 88 planted stems, 12 cut flowers and 9 shadow casters."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from breeze import bake_breeze
     if "garden_seed" not in scene or "Flower.0" not in scene.objects:
         raise ValueError("Expected garden.blend from blender_garden.py")
-    scene.frame_start, scene.frame_end = 1, 96
+    scene.frame_start, scene.frame_end = 1, period
     scene.render.fps, scene.render.fps_base = 24, 1
     scene.frame_set(1)
     for i in range(100):
         controls = [scene.objects[f"Stem.{i}.{j}"] for j in range(4)]
         strength = controls[1].location.z * (4.4 if i < 88 else 2.2)
-        bake_breeze(controls, controls[0].matrix_world.translation.x, i, 96, strength=strength)
+        bake_breeze(controls, controls[0].matrix_world.translation.x, i, period, strength=strength)
     for i in range(9):
-        bake_breeze([scene.objects[f"Shade.{i}"]], (i-4)*.68, i, 96, strength=1.45)
+        bake_breeze([scene.objects[f"Shade.{i}"]], (i-4)*.68, i, period, strength=1.45)
 
 
-def garden_detail(scene):
+def garden_detail(scene, contact=False):
     """Target only the wind-ready blender_garden.py study."""
     from mathutils import Matrix
     if "garden_seed" not in scene or scene.objects.get("Flower.0") is None:
@@ -93,12 +176,17 @@ def garden_detail(scene):
         x = parent.matrix_world.translation.x
         for child in control.children:
             if re.fullmatch(r"Flower\.\d+", child.name):
+                layers = {}
+                resolve = contact and child.get("form") == "cornflower"
                 for petal in child.children:
                     if (petal.name.partition(".")[0] in {"Outer", "Inner"}
                             and petal.type == "MESH"
                             and petal.data.name.partition(".")[0] in {"Corolla", "Daisy"}):
-                        flex(petal, x, petal.name, period, petal=True, start=start)
+                        flex(petal, x, petal.name, period, petal=True, start=start, axial=resolve)
+                        layers[petal.name.partition(".")[0]] = petal
                         count += 1
+                if resolve:
+                    bake_contact(layers["Outer"], layers["Inner"], x, start, period)
             elif (child.name.partition(".")[0] == "Leaf" and child.type == "MESH"
                   and child.data.name.partition(".")[0] == "Leaf"):
                 flex(child, x, child.name, period, petal=False, start=start)
@@ -169,6 +257,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--glow", type=float, default=.68)
+    parser.add_argument("--contact", action="store_true", help="Resolve detailed cornflower layers")
+    parser.add_argument("--frames", type=int, help="Length of the new wind cycle with --from-static")
     parser.add_argument("--from-static", action="store_true",
                         help="Bake primary wind first on an untouched garden.blend")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
@@ -180,11 +270,15 @@ def main():
     if not 0 <= args.glow <= 1:
         parser.error("Use glow in the range 0 to 1")
     scene = bpy.context.scene
+    if args.frames is not None and (not args.from_static or args.frames < 2):
+        parser.error("Use --frames >= 2 with --from-static")
+    if args.contact and not scene.get("botanical_detail"):
+        parser.error("Use --contact with a fresh --botanical-detail garden")
     if args.glow:
         diffusion(scene, args.glow)
     if args.from_static:
-        primary_wind(scene)
-    print("Local meshes and tufts:", garden_detail(scene))
+        primary_wind(scene, args.frames or 96)
+    print("Local meshes and tufts:", garden_detail(scene, args.contact))
     scene.render.filepath = "//detail-frames/"
     remap = bool(bpy.utils.blend_paths(packed=False))
     if "FINISHED" not in bpy.ops.wm.save_as_mainfile(filepath=str(dest), relative_remap=remap):

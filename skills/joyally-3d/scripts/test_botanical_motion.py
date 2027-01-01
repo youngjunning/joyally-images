@@ -16,6 +16,22 @@ BLENDER = os.environ.get("BLENDER") or shutil.which("blender")
 
 
 class BotanicalTests(unittest.TestCase):
+    @unittest.skipUnless(BLENDER, "Set BLENDER for contact verification")
+    def test_contact(self):
+        with TemporaryDirectory() as tmp:
+            base = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
+            src = Path(tmp) / "study.blend"
+            dest = Path(tmp) / "contact.blend"
+            prefix = f"import sys; sys.path.insert(0, {str(SCRIPTS)!r})\n"
+            subprocess.run(base + ["--python-expr", prefix + FLOWER +
+                                   f"\nbpy.ops.wm.save_as_mainfile(filepath={str(src)!r})"], check=True)
+            cmd = base + [str(src), "-P", str(SCRIPTS / "botanical_motion.py"), "--",
+                          "--out", str(dest), "--contact", "--glow", "0"]
+            self.assertNotEqual(subprocess.run(cmd + ["--frames", "12"], capture_output=True).returncode, 0)
+            self.assertFalse(dest.exists())
+            subprocess.run(cmd, check=True)
+            subprocess.run(base + [str(dest), "--python-expr", prefix + CONTACT_CHECK], check=True)
+
     def test_attachments_and_lobes(self):
         for petal, radius in [(True, .25), (False, .07)]:
             for phase in (0, .3, pi/2):
@@ -51,6 +67,53 @@ class BotanicalTests(unittest.TestCase):
             self.assertNotEqual(subprocess.run(create, capture_output=True).returncode, 0)
             subprocess.run(base + [dest, "--python-expr", CHECK], check=True)
 
+
+FLOWER = """
+import bpy
+from blender_garden import kit, plant
+from breeze import bake_breeze
+s = bpy.context.scene
+s["garden_seed"] = 27
+s["botanical_detail"] = True
+s.frame_start, s.frame_end = 5, 28
+parts = kit(27, True)
+controls = plant(parts, 0, (-.34,-.42,0), .92)
+bake_breeze(controls, -.34, 0, 24, start=5)
+daisy = plant(parts, 90, (.38,-.42,0), .51, white=True)
+bake_breeze(daisy, .38, 90, 24, start=5)
+"""
+
+CONTACT_CHECK = """
+import bpy
+from audit_petal_contact import inspect
+from botanical_motion import flap
+from math import pi
+s = bpy.context.scene
+flower = s.objects["Flower.90"]
+daisy = next(c for c in flower.children if c.name.startswith("Outer"))
+base, one, two = daisy.data.shape_keys.key_blocks
+for phase, key in [(0, one), (pi/2, two)]:
+    for rest, moved in zip(base.data, key.data):
+        expected = flap(rest.co, phase, petal=True)
+        assert max(abs(a-b) for a,b in zip(moved.co, expected)) < 1e-6
+before = s.frame_current
+result = inspect(s)
+assert result["checks_per_pass"] == 24
+assert result["without_contact"]["intersecting_checks"] > 0
+assert not result["as_saved"]["intersecting_checks"]
+assert s.frame_current == before
+inner = s.objects["Inner"]
+keys = [k for k in inner.data.shape_keys.key_blocks if k.name.startswith("Contact ")]
+assert keys and not any(k.mute for k in keys)
+def read(f):
+    s.frame_set(f)
+    return [k.value for k in keys]
+assert read(5) == read(29)
+assert read(5) != read(17)
+keys[0].mute = True
+inspect(s)
+assert keys[0].mute
+"""
 
 SETUP = """
 import bpy

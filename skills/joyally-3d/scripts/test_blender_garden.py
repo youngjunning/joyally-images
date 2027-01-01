@@ -55,8 +55,14 @@ for obj in ('Outer', 'Inner', 'Leaf', 'Grass', 'Clover', 'Star'):
     frame = data.attributes['blade_frame']
     assert frame.domain == 'POINT' and len(frame.data) == len(data.vertices)
     assert min(v.vector.x for v in frame.data) == 0 and max(v.vector.x for v in frame.data) == 1
+    wear = data.attributes['weathering']
+    assert wear.domain == 'POINT'
+    assert 0 < max(point.value for point in wear.data) <= .861
+    if obj == 'Leaf':
+        assert len({v.vector.x for v in frame.data}) == 65
     tree = data.materials[0].node_tree
     nodes = {n.type:n for n in tree.nodes}
+    assert nodes['MIX_RGB'].inputs[0].links[0].from_node.attribute_name == 'weathering'
     weight = nodes['MIX_SHADER'].inputs[0].links[0].from_node
     assert weight.operation == 'SUBTRACT' and weight.use_clamp
     for name in ('BSDF_PRINCIPLED', 'BSDF_TRANSLUCENT'):

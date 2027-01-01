@@ -1,6 +1,6 @@
 """Build a self-contained, editable roadside garden in a fresh Blender process."""
 import argparse
-from math import cos, pi, sin, sqrt, tau
+from math import cos, exp, pi, sin, sqrt, tan, tau
 from pathlib import Path
 from random import Random
 import sys
@@ -190,6 +190,16 @@ def thin_sheet(mat, petal):
     pigment = math_node("ADD", base.outputs["Fac"], relief, -470, 330)
     ramp = next(n for n in nodes if n.type == "VALTORGB")
     links.new(pigment, ramp.inputs["Fac"])
+    wear = node("Attribute", -850, -590)
+    wear.attribute_name = "weathering"
+    stain = node("MixRGB", -50, -590)
+    stain.label = "Dry margin and freckles"
+    stain.inputs[2].default_value = (.26, .098, .026, 1)
+    links.new(wear.outputs["Fac"], stain.inputs[0])
+    links.new(ramp.outputs[0], stain.inputs[1])
+    for surface in nodes:
+        if surface.type in {"BSDF_PRINCIPLED", "BSDF_TRANSLUCENT"}:
+            links.new(stain.outputs[0], surface.inputs[0])
 
     # A thin rim admits more light. The midrib and side veins attenuate it.
     tip = math_node("MULTIPLY", t, .32 if petal else .13, -2190, 500)
@@ -217,12 +227,28 @@ def thin_sheet(mat, petal):
     mat["blade_detail"] = True
 
 
+def aging(t, v, phase):
+    """Sparse edge loss and dry pigment in the blade's own parameter space."""
+    edge = abs(v)**6
+    side = 1 if sin(phase) > 0 else -1
+    mark = .55 + .27*cos(phase*3)
+    nick = max(0, side*v)**5 * exp(-((t-mark)/.032)**2)
+    age = .5 + .5*sin(phase*1.73)
+    dry = max(0, (t-.83)/.17)**2 * (.32+.21*sin(12*v+phase))
+    freckles = sum(exp(-((t-mark-.087*j)/.022)**2 - ((v-.57*cos(phase+j))/.117)**2)
+                   for j in (-1, 0, 1))
+    return .21*age*nick, min(.86, age*(dry+.11*edge*t+.83*nick+.78*freckles))
+
+
 def blades(name, mat, rng, count, *, petals=False, opening=.2, clover=False):
     """Sweep lobed, ribbed strips in a local radial frame. +Z points out of the flower."""
     verts, faces, weights = [], [], []
     rows, cols = (14, 12) if petals else (16, 6)
     detail = mat.get("blade_detail", False)
     coordinates = []
+    wear = []
+    if detail and name == "Leaf":
+        rows, cols = 64, 12
     if detail and petals:
         rows, cols = 18, 18
     for i in range(count):
@@ -232,6 +258,7 @@ def blades(name, mat, rng, count, *, petals=False, opening=.2, clover=False):
         bend = opening + rng.uniform(-.16, .2)
         twist = rng.uniform(-.5, .5)
         tone = rng.uniform(.68, 1)
+        phase = 41*angle + 17*length + 6*bend
         for j in range(rows+1):
             t = j / rows
             for k in range(cols+1):
@@ -253,10 +280,22 @@ def blades(name, mat, rng, count, *, petals=False, opening=.2, clover=False):
                         z += .052*t**3*sin(8*angle+3*v) + .017*t*t*cos(13*v+angle)
                         weight -= .065
                 else:
-                    w = width * (.024 + sin(pi*t)**.82) * (1 + .09*cos(32*t))
+                    ripple = .027 if detail and name == "Leaf" else .09
+                    w = width * (.024 + sin(pi*t)**.82) * (1 + ripple*cos(32*t))
                     r = length*t
                     z = bend*t - .8*t*t + w*(.44*abs(v) + twist*t*v)
                     weight = tone*(.4 + .21*t + .18*(k == cols//2) + .07*cos(42*t-4*abs(v)))
+                if detail:
+                    nick, stain = aging(t, v, phase)
+                    wear.append(stain)
+                    if name in {"Corolla", "Daisy"}:
+                        # Keep each ray inside its sector, including at its root.
+                        half = pi/count - .072
+                        w = min(w, r*tan(half)) * (1-.38*nick)
+                        z *= min(1, (r/.48)**2)
+                    elif name == "Leaf":
+                        w *= (1-nick)*(1+.035*v*sin(9*t+phase))
+                        z += .016*t*t*sin(4*t+phase)
                 verts.append((r*cos(angle)-w*v*sin(angle), r*sin(angle)+w*v*cos(angle), z))
                 weights.append(weight)
                 if detail:
@@ -268,6 +307,7 @@ def blades(name, mat, rng, count, *, petals=False, opening=.2, clover=False):
     if detail:
         frame = data.attributes.new("blade_frame", "FLOAT_VECTOR", "POINT")
         frame.data.foreach_set("vector", coordinates)
+        data.attributes.new("weathering", "FLOAT", "POINT").data.foreach_set("value", wear)
     return data
 
 
@@ -408,7 +448,7 @@ def plant(parts, index, origin, height, white=False, *, form=None):
     if not white:
         core = (blades("Corolla", rays[1].materials[0], variation, variation.randint(10, 15),
                        petals=True, opening=variation.uniform(.23, .55)) if variation else rays[1])
-        inner = place("Inner", core, (0, 0, .016), head)
+        inner = place("Inner", core, (0, 0, .068 if variation else .016), head)
         inner.rotation_euler.z = .17
         inner.scale *= .73
     place("Heart", parts["centre"], (0, 0, .032), head)
