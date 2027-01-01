@@ -1,6 +1,6 @@
 ---
 name: joyally-3d
-description: 制作、修复、导出和验收真实可编辑的三维模型、角色、骨骼和形变、环境与材质，包括 Blender、GLB、glTF 和 VRM。仅需 3D 风格插画时交给 joyally-image。 Build and inspect editable meshes, materials, rigs and Blender scenes.
+description: 制作、修复、导出和验收真实可编辑的三维模型、角色、骨骼和形变、环境与材质，包括 Blender 场景动画、相机关键帧、离线渲染、GLB、glTF 和 VRM。仅需 3D 风格插画时交给 joyally-image。 Build and inspect editable meshes, materials, rigs and Blender scenes.
 metadata:
   author: 杨俊宁
   email: luozhu2021@gmail.com
@@ -15,9 +15,10 @@ metadata:
 - 道具、场景、拓扑、UV、材质和导出见[三维建模](references/3d-modeling.md)。[Blender 工具](runtime/blender/README.md)含雕刻、重拓扑、烘焙、绑定与质量检查。先在本技能目录执行 `python3 scripts/blender_tools.py` 检查随包工具与本机运行时。
 - 角色、骨骼、表情形变见[角色制作](references/3d-character.md)和[外观比对](references/character-likeness.md)。`python3 scripts/audit_character.py character.vrm --require-speaking` 只检查结构，另需检查变形与身份一致性。
 - 花草、地面和街景使用[自然环境资产](references/natural-environment.md)。近摄时可用 `--botanical-detail` 增加花瓣透光变化、叶脉和单株形态差异。在新的后台进程生成独立工程，保存原件和可编辑控制点。
+- 制作风动、树影、运镜或渲染帧序列，见 [Blender 动画与离线渲染](references/blender-animation.md)。在本技能内完成场景、材质、灯光、动画、相机和渲染，单独交付工程无需安装 Video。
 
 ## 交付
 
 在目标运行时重新打开导出物，检查比例、轴向、枢轴、材质、外部贴图和代表性姿态，保留可编辑源与[来源许可](references/3d-sources.md)。缺少运行时或目标设备时说明未验证的部分。
 
-组件嵌入与视觉层级按需交 Design。物体动作可向 Motion 提供骨架、控制点、约束和单位。口播交 Avatar 表情映射与中性姿态，Voice 提供音频。Video 统筹运镜与成片。仅交模型时不加载整套下游技能。
+组件嵌入与视觉层级按需交 Design。运动规律可向 Motion 咨询，在 3D 内落实到控制点与关键帧。口播交 Avatar 表情映射与中性姿态，Voice 提供音频。Video 决定镜头意图、时长与剪辑，验收成片。仅交模型时不加载整套下游技能。

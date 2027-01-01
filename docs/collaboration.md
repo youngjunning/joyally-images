@@ -5,7 +5,7 @@
 | 最终交付物 | 主导技能 | 需要协作时 |
 | --- | --- | --- |
 | 插画、漫画、透明素材或 3D 风格插画 | Image | 需要精确的数据或关系图层时，把这一层交给 Charts 或 Diagrams |
-| 可编辑模型、场景、骨骼和变形 | 3D | Image 提供参考图，Motion 按需处理物体动作，Avatar 接入口播角色，Video 统筹镜头 |
+| 可编辑模型、骨骼、Blender 场景、动画与离线渲染 | 3D | Image 提供参考图，Motion 按需给出运动规律，Avatar 接入口播角色，Video 定镜头意图与节奏。3D 在 Blender 中实现相机路径与对焦 |
 | 架构、流程、关系、结构化技术配图 | Diagrams | Image 提供无字画面，Icons 提供可替换图标，Charts 提供独立的数据视图 |
 | 量化趋势、对比、分布或仪表盘图表 | Charts | Diagrams 提供系统关系，Image 提供可替换插画 |
 | 交付到产品或平台的图标 | Icons | Image 提供透明源图或源图检测，Design 提供产品品牌和光学规格 |
