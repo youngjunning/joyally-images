@@ -21,10 +21,17 @@ assert bpy.data.objects['Slot'].data.materials[0].name == 'Cast iron'
 assert bpy.data.objects['Kerb'].modifiers[0].type == 'BEVEL'
 assert bpy.data.objects['Outer'].data.attributes['pigment'].domain == 'POINT'
 assert any(n.type == 'BSDF_TRANSLUCENT' for n in bpy.data.materials['Cornflower'].node_tree.nodes)
-for i in range(88):
+assert s['garden_look'] == 'neutral'
+forms = {bpy.data.objects[f'Flower.{i}']['form'] for i in range(100)}
+assert forms == {'cornflower', 'bell', 'bud', 'spray', 'daisy'}
+assert bpy.data.objects['Handle'].parent == bpy.data.objects['Flower pail']
+for i in range(100):
     chain = [bpy.data.objects[f'Stem.{i}.{j}'] for j in range(4)]
     assert all(c.type == 'EMPTY' and c.rotation_mode == 'XYZ' and not c.animation_data for c in chain)
-    assert chain[0].parent is None and chain[0].location.z == 0
+    if i < 88:
+        assert chain[0].parent is None and chain[0].location.z == 0
+    else:
+        assert chain[0].parent == bpy.data.objects['Flower pail']
     assert all(child.parent == parent for child, parent in zip(chain[1:], chain))
     assert bpy.data.objects[f'Flower.{i}'].parent == chain[-1]
 sys.path.insert(0, str(Path(bpy.data.filepath).parents[1]))
@@ -32,11 +39,57 @@ from blender_garden import kit, plant
 previous = s.camera
 plant(kit(5), 120, (0, 0, 0), .72)
 assert s.camera == previous and bpy.data.objects['Flower.120']
+assert bpy.data.objects['Flower.120']['form'] == 'cornflower'
+plant(kit(5), 121, (0, 0, 0), .72, white=True)
+assert bpy.data.objects['Flower.121']['form'] == 'daisy'
+"""
+
+
+PACKED = """
+import bpy
+s = bpy.context.scene
+assert s['garden_look'] == 'sunbreak' and s.view_settings.look == 'AgX - Medium High Contrast'
+for name in ('Concrete', 'Earth', 'Asphalt'):
+    nodes = bpy.data.materials[name].node_tree.nodes
+    images = [n.image for n in nodes if n.type == 'TEX_IMAGE']
+    assert len(images) == 3
+    for image in images:
+        assert image.packed_file and tuple(image.size) == (4, 4)
+        assert image.filepath_raw == '//maps/' + image.name
+        assert [entry.filepath for entry in image.packed_files] == [image.filepath_raw]
+        assert image.colorspace_settings.name == ('sRGB' if '_diff_' in image.name else 'Non-Color')
+    bsdf = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
+    assert all(bsdf.inputs[key].is_linked for key in ('Normal', 'Roughness', 'Base Color'))
 """
 
 
 @unittest.skipUnless(BLENDER, "Set BLENDER for standalone asset checks")
 class GardenTests(unittest.TestCase):
+    def test_local_maps_and_missing_input(self):
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            maps = folder / "maps"
+            maps.mkdir()
+            out = folder / "garden"
+            base = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
+            cmd = base + ["-P", str(SCRIPT), "--", "--out", str(out), "--maps", str(maps),
+                          "--look", "sunbreak"]
+            missing = subprocess.run(cmd, capture_output=True)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn(b"cracked_concrete_diff_2k.jpg", missing.stdout + missing.stderr)
+            self.assertFalse(out.exists())
+            fixture = folder / "sample.jpg"
+            subprocess.run(base + ["--python-expr",
+                "import bpy; i=bpy.data.images.new('test',width=4,height=4); "
+                f"i.file_format='JPEG'; i.filepath_raw={str(fixture)!r}; i.save()"], check=True)
+            for slug in ("cracked_concrete", "asphalt_02", "forest_ground_04"):
+                for kind in ("diff", "rough", "disp"):
+                    shutil.copyfile(fixture, maps / f"{slug}_{kind}_2k.jpg")
+            subprocess.run(cmd, check=True)
+            maps.rename(folder / "offline")
+            subprocess.run([BLENDER, "-b", str(out / "garden.blend"), "--python-exit-code", "1",
+                            "--python-expr", PACKED], check=True)
+
     def test_round_trip_and_existing_destination(self):
         with TemporaryDirectory() as temp:
             script = Path(shutil.copyfile(SCRIPT, Path(temp) / SCRIPT.name))

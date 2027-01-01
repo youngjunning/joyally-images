@@ -10,7 +10,7 @@ metadata:
 
 Image production and processing skill. Deterministic transforms run locally without an image API. Generative routes prefer [apiyi](https://api.apiyi.com/register/?aff_code=ijv5) with GPT Image 2.6 (`gpt-image-2.6-sunburst`, `quality=high`) and fall back to an available host-native image capability when APIYI is unavailable.
 
-**Real 3D assets:** use [3D modeling](references/3d-modeling.md) for geometry, materials, props and environments. For plants, garden beds or roadside details, see [natural environment assets](references/natural-environment.md) for a standalone Blender asset kit, two inspection cameras and the handoff to `joyally-video`. A GLB request alone does not imply character rigging. Use image generation for reference art only when the deliverable requires geometry.
+**Real 3D assets:** use [3D modeling](references/3d-modeling.md) for geometry, materials, props and environments. For plants, garden beds or roadside details, see [natural environment assets](references/natural-environment.md) for five flower forms, optional packed PBR maps, lighting presets and the handoff to `joyally-video`. A GLB request alone does not imply character rigging. Use image generation for reference art only when the deliverable requires geometry.
 
 **Real 3D character branch:** for a character model, VRM, body rig or facial blendshapes, read [3D character production](references/3d-character.md). This branch owns character assets and deformation checks. `joyally-video` owns the spoken performance, shot and final video, with `joyally-voice` supplying speech and timing.
 

@@ -9,6 +9,35 @@ import bpy
 from mathutils import Vector
 
 
+# Poly Haven's 2K sets, in metres per tile. Download is deliberately separate.
+SURFACES = {
+    "Concrete": ("cracked_concrete", 2.0, .014),
+    "Asphalt": ("asphalt_02", 3.0, .009),
+    "Earth": ("forest_ground_04", 3.15, .036),
+}
+
+
+def load_surfaces(directory):
+    maps = {}
+    for name, (slug, _, _) in SURFACES.items():
+        maps[name] = {}
+        for kind in ("diff", "rough", "disp"):
+            path = directory / f"{slug}_{kind}_2k.jpg"
+            if not path.is_file():
+                raise FileNotFoundError(path)
+            image = bpy.data.images.load(str(path))
+            if min(image.size) == 0:
+                raise ValueError(f"Unreadable texture: {path}")
+            image.colorspace_settings.name = "sRGB" if kind == "diff" else "Non-Color"
+            image.pack()
+            image.filepath_raw = "//maps/" + path.name
+            # Blender also records the original source in each packed entry.
+            for entry in image.packed_files:
+                entry.filepath = image.filepath_raw
+            maps[name][kind] = image
+    return maps
+
+
 def place(name, data, location, parent=None):
     obj = bpy.data.objects.new(name, data)
     bpy.context.scene.collection.objects.link(obj)
@@ -32,7 +61,7 @@ def mesh(name, vertices, faces, mat, weights=None):
     return data
 
 
-def material(name, dark, light, *, transmission=0, grain=0, metal=False):
+def material(name, dark, light, *, transmission=0, grain=0, metal=False, maps=None):
     """Thin sheets scatter backlight. Opaque surfaces get scale-aware relief."""
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*light, 1)
@@ -50,6 +79,32 @@ def material(name, dark, light, *, transmission=0, grain=0, metal=False):
     bsdf = node("BsdfPrincipled", 160, 0)
     bsdf.inputs["Roughness"].default_value = .45 if metal else .71
     bsdf.inputs["Metallic"].default_value = float(metal)
+    if maps:
+        slug, metres, height = SURFACES[name]
+        mat["texture_set"] = slug
+        # One stationary coordinate frame across separate blocks avoids identical edges.
+        position = node("NewGeometry", -1150, 0)
+        scale = node("VectorMath", -940, 0)
+        scale.operation = "SCALE"
+        links.new(position.outputs["Position"], scale.inputs[0])
+        scale.inputs["Scale"].default_value = 1/metres
+        for i, (kind, image) in enumerate(maps.items()):
+            tile = node("TexImage", -650, 320-i*330)
+            tile.image = image
+            tile.projection = "BOX"
+            tile.projection_blend = .12
+            links.new(scale.outputs[0], tile.inputs["Vector"])
+            if kind == "disp":
+                bump = node("Bump", -170, -330)
+                bump.inputs["Distance"].default_value = height
+                bump.inputs["Strength"].default_value = .72
+                links.new(tile.outputs[0], bump.inputs["Height"])
+                links.new(bump.outputs[0], bsdf.inputs["Normal"])
+            else:
+                socket = "Base Color" if kind == "diff" else "Roughness"
+                links.new(tile.outputs[0], bsdf.inputs[socket])
+        links.new(bsdf.outputs[0], output.inputs["Surface"])
+        return mat
     ramp = node("ValToRGB", -180, 80)
     for element, p, rgb in zip(ramp.color_ramp.elements, (.22, .78), (dark, light)):
         element.position, element.color = p, (*rgb, 1)
@@ -126,6 +181,26 @@ def blades(name, mat, rng, count, *, petals=False, opening=.2, clover=False):
     return mesh(name, verts, faces, mat, weights)
 
 
+def bell(mat, openness):
+    """Five fused lobes around a tapered throat, with longitudinal ridges."""
+    vertices, faces, weights = [], [], []
+    steps = 50
+    for j in range(17):
+        t = j/16
+        for k in range(steps):
+            a = tau*k/steps
+            lobe = .5 + .5*cos(5*a)
+            radius = .03 + .38*sin(pi*t)**.65 + openness*t**4*(.34 + .34*lobe)
+            radius *= 1 + .073*cos(5*a)
+            z = 1.18*t + .24*t**4*lobe*openness
+            vertices.append((radius*cos(a), radius*sin(a), z))
+            weights.append(.1 + .58*t + .18*lobe)
+            if j:
+                p, q = j*steps+k, j*steps+(k+1)%steps
+                faces.append((p-steps, q-steps, q, p))
+    return mesh("Bell", vertices, faces, mat, weights)
+
+
 def centre(mat):
     # A domed spiral of short florets, batched in a single instanced mesh.
     vertices, faces, weights = [], [], []
@@ -150,6 +225,7 @@ def kit(seed):
     rng = Random(seed)
     foliage = material("Sage", (.004, .029, .012), (.16, .35, .044), transmission=.24)
     blue = material("Cornflower", (.009, .009, .092), (.17, .42, .98), transmission=.36)
+    periwinkle = material("Periwinkle", (.027, .021, .14), (.44, .48, 1), transmission=.32)
     ivory = material("Ivory", (.36, .16, .025), (.98, .96, .82), transmission=.32)
     pollen = material("Amber", (.081, .018, .003), (1, .56, .025))
     stalk = material("Stem", (.02, .055, .008), (.17, .28, .04), grain=15)
@@ -158,6 +234,8 @@ def kit(seed):
                 [(k, (k+1)%8, (k+1)%8+8, k+8) for k in range(8)], stalk)
     return {
         "stem": stem, "centre": centre(pollen),
+        "bell": bell(periwinkle, 1), "bud": bell(blue, .04),
+        "spray": blades("Star", ivory, Random(seed), 5, petals=True, opening=.36),
         "calyx": mesh("Calyx", [(0, 0, -.09)] + [(.22*x, .22*y, .106) for x, y in ring],
                       [(0, (k+1)%8+1, k+1) for k in range(8)], stalk),
         "leaf": [blades("Leaf", foliage, rng, 1, opening=b) for b in (.85, 1.3, 1.9)],
@@ -169,7 +247,26 @@ def kit(seed):
     }
 
 
-def plant(parts, index, origin, height, white=False):
+def spray(parts, head, rng):
+    """Keep a branched spray together under the movable flower head."""
+    for n in range(11):
+        a = 2.4*n
+        r = .37*sqrt(n)
+        tip = Vector((r*cos(a), r*sin(a), 1.18-.52*r*r+rng.uniform(-.12, .12)))
+        twig = place("Pedicel", parts["stem"], (0, 0, 0), head)
+        twig.rotation_euler = tip.to_track_quat("Z", "Y").to_euler()
+        twig.scale = .015, .015, tip.length
+        star = place("Star", parts["spray"], tip, head)
+        star.rotation_euler = (-.36*tip.y, .36*tip.x, a)
+        star.scale *= rng.uniform(.29, .53)
+
+
+def plant(parts, index, origin, height, white=False, *, form=None):
+    if form is None:
+        form = "daisy" if white else "cornflower"
+    if form not in {"daisy", "cornflower", "bell", "bud", "spray"}:
+        raise ValueError(f"Unknown flower form: {form}")
+    white = form in {"daisy", "spray"}
     rng = Random(index)
     controls = []
     unit = height / 4
@@ -185,17 +282,27 @@ def plant(parts, index, origin, height, white=False):
             leaf.rotation_euler.z = index + 2.4*(k + 3*j)
             leaf.scale *= height*rng.uniform(.15, .36)*(1-.18*j)
     head = place(f"Flower.{index}", None, (0, 0, unit), controls[-1])
+    head["form"] = form
     head.rotation_euler = (rng.uniform(.15, 1.04), rng.uniform(-.57, .57), 0)
     if index == 0:
         head.rotation_euler = (.83, .15, 0)
     head.scale *= height * (rng.uniform(.053, .087) if white else rng.uniform(.094, .139))
+    place("Calyx", parts["calyx"], (0, 0, -.055), head)
+    if form in {"bell", "bud"}:
+        head.rotation_euler.x = rng.uniform(.95, 2.1) if form == "bell" else .24
+        head.scale *= .86 if form == "bell" else .64
+        place("Bell" if form == "bell" else "Bud", parts[form], (0, 0, 0), head)
+        return controls
+    if form == "spray":
+        head.scale *= 1.4
+        spray(parts, head, rng)
+        return controls
     rays = parts["white" if white else "blue"]
     place("Outer", rng.choice(rays), (0, 0, 0), head)
     if not white:
         inner = place("Inner", rays[1], (0, 0, .016), head)
         inner.rotation_euler.z = .17
         inner.scale *= .73
-    place("Calyx", parts["calyx"], (0, 0, -.055), head)
     place("Heart", parts["centre"], (0, 0, .032), head)
     return controls
 
@@ -211,10 +318,14 @@ def block(name, xyz, dimensions, mat, bevel):
     return obj
 
 
-def streetscape(rng):
-    stone = material("Concrete", (.05, .049, .04), (.45, .395, .31), grain=6)
-    soil = material("Earth", (.009, .003, .001), (.18, .081, .029), grain=18)
-    road = material("Asphalt", (.009, .012, .015), (.11, .12, .127), grain=30)
+def streetscape(rng, surfaces=None):
+    surfaces = surfaces or {}
+    stone = material("Concrete", (.05, .049, .04), (.45, .395, .31), grain=6,
+                     maps=surfaces.get("Concrete"))
+    soil = material("Earth", (.009, .003, .001), (.18, .081, .029), grain=18,
+                    maps=surfaces.get("Earth"))
+    road = material("Asphalt", (.009, .012, .015), (.11, .12, .127), grain=30,
+                    maps=surfaces.get("Asphalt"))
     iron = material("Cast iron", (.009, .012, .02), (.075, .067, .056), grain=9, metal=True)
     block("Planter", (0, .99, -.2), (10, 3.2, .4), soil, 0)
     for i in range(-6, 7):
@@ -238,10 +349,80 @@ def streetscape(rng):
         chip.rotation_euler.z = rng.random()*tau
 
 
-def garden(seed):
+def pail(parts, seed):
+    """Lathed wall with a rolled rim and a separate hanging wire handle."""
+    zinc = material("Oxidized zinc", (.008, .023, .027), (.17, .26, .23), grain=13, metal=True)
+    trim = material("Bare rim", (.045, .031, .02), (.48, .38, .23), grain=24, metal=True)
+    origin = (.89, -1.623, -.215)
+    bucket = place("Flower pail", None, origin)
+    profile = [(.132, 0), (.14, .003), (.14, .015), (.137, .018), (.154, .16),
+               (.158, .164), (.155, .169), (.171, .30), (.178, .304), (.178, .312),
+               (.17, .316), (.165, .31), (.131, .009)]
+    sides = 64
+    vertices = [(r*cos(tau*i/sides), r*sin(tau*i/sides), z)
+                for r, z in profile for i in range(sides)]
+    faces = []
+    for j in range(len(profile)-1):
+        for i in range(sides):
+            p, q = sides*j+i, sides*j+(i+1)%sides
+            faces.append((p, q, q+sides, p+sides))
+    faces += [tuple(reversed(range(sides))), tuple(range(len(vertices)-sides, len(vertices)))]
+    wall = mesh("Zinc", vertices, faces, zinc)
+    wall.materials.append(trim)
+    for face in wall.polygons[:-2]:
+        face.use_smooth = True
+        face.material_index = int(face.index//sides in (1, 8, 9))
+    place("Wall", wall, (0, 0, 0), bucket)
+    wire = bpy.data.curves.new("Wire", "CURVE")
+    wire.dimensions, wire.bevel_depth, wire.bevel_resolution = "3D", .004, 3
+    wire.materials.append(trim)
+    arc = wire.splines.new("POLY")
+    arc.points.add(32)
+    for i, point in enumerate(arc.points):
+        a = pi*i/32
+        point.co = (.165*cos(a), -.186*sin(a), .264-.178*sin(a), 1)
+    place("Handle", wire, (0, 0, 0), bucket)
+    rng = Random(seed)
+    for i in range(12):
+        a = 2.4*i
+        # Clip stems start inside the pail. Keep their control space aligned with the wind.
+        base = (.041*cos(a), .041*sin(a), .009)
+        controls = plant(parts, 88+i, base, rng.uniform(.405, .68),
+                         form=("cornflower", "spray", "daisy", "bell")[i % 4])
+        controls[0].parent = bucket
+        spread = rng.uniform(.11, .23)
+        for j, control in enumerate(controls):
+            slope = (spread, 0, .09, .12)[j]
+            control.rotation_euler = (-sin(a)*slope, cos(a)*slope, 0)
+            for leaf in control.children:
+                if leaf.name.startswith("Leaf") and j < 2:
+                    leaf.scale *= .24
+
+
+def litter(parts, seed):
+    rng = Random(seed)
+    dry = material("Ochre", (.09, .032, .008), (.84, .37, .062), transmission=.12)
+    leaves = [blades("Fallen", dry, rng, 1, opening=.8) for _ in range(3)]
+    petal = blades("Fallen blue", parts["blue"][0].materials[0], rng, 1, petals=True)
+    for i in range(39):
+        x, y = rng.uniform(-1.65, 1.8), rng.uniform(-1.96, -.92)
+        if (x > -.2 and y > -1.49) or (x-.89)**2 + (y+1.623)**2 < .09:
+            continue
+        data = rng.choice(leaves) if i % 3 else petal
+        item = place("Litter", data, (x, y, -.215))
+        item.rotation_euler.z = rng.uniform(0, tau)
+        size = rng.uniform(.082, .163) if data != petal else rng.uniform(.04, .08)
+        item.scale = (size, 1.7*size, .41*size)
+        item.location.z -= item.scale.z*min(v.co.z for v in data.vertices)
+
+
+def garden(seed, surfaces=None):
     parts = kit(seed)
     rng = Random(seed)
-    streetscape(rng)
+    streetscape(rng, surfaces)
+    scatter = Random(seed+107)
+    patches = [(x, scatter.uniform(-.49, -.18), scatter.uniform(.31, .55))
+               for x in (-1.72, -1.35, -.78, -.22, .27, .9, 1.15, 1.76)]
     occupied = []
     for i in range(88):
         if i == 0:
@@ -255,11 +436,16 @@ def garden(seed):
                 if all((u-a)**2+(v-b)**2 > .095 for a, b in occupied):
                     break
         else:
-            x, y = rng.uniform(-2, 2), rng.uniform(-.57, .25)
-            h = rng.uniform(.26, .6)
+            px, py, ph = scatter.choice(patches)
+            x, y = scatter.gauss(px, .135), max(-.57, scatter.gauss(py, .10))
+            h = max(.2, scatter.gauss(ph, .077))
         if i <= 24:
             occupied.append((.874*x-.486*y, .27*x+.48*y+.83*h))
-        plant(parts, i, (x, y, 0), h, white=i > 24)
+        if i <= 24:
+            form = ("cornflower", "bell", "cornflower", "bud", "cornflower")[i % 5]
+        else:
+            form = "spray" if i % 3 else "daisy"
+        plant(parts, i, (x, y, 0), h, form=form)
     for _ in range(390):
         tuft = place("Grass", rng.choice(parts["tuft"]),
                      (rng.uniform(-2.65, 2.65), rng.uniform(-.58, 2), 0))
@@ -270,8 +456,8 @@ def garden(seed):
                       (rng.uniform(-3.5, 3.5), rng.uniform(1.55, 2.5), 0))
         clump.rotation_euler = (rng.uniform(-.45, .45), rng.uniform(-.45, .45), rng.random()*tau)
         clump.scale = (.74, .74, rng.uniform(.44, 2.45))
-    for x in (-1.67, -.71, .38, 1.64):
-        for _ in range(17):
+    for x in (-1.65, -.95, -.74, .38, 1.51, 1.7):
+        for _ in range(rng.randint(6, 23)):
             start = Vector((x+rng.uniform(-.17, .17), -.57, 0))
             knee = Vector((start.x, -.59, .064))
             tip = Vector((start.x+rng.uniform(-.06, .06), rng.uniform(-.77, -.57), rng.uniform(.066, .102)))
@@ -282,6 +468,8 @@ def garden(seed):
             leaf = place("Clover", parts["clover"], tip)
             leaf.rotation_euler.z = rng.random()*tau
             leaf.scale *= rng.uniform(.037, .083)
+    pail(parts, seed)
+    litter(parts, seed)
     return parts
 
 
@@ -320,11 +508,13 @@ def lighting(parts, seed):
             leaf.visible_camera = False
 
 
-def build(out, seed):
+def build(out, seed, maps=None, look="neutral"):
     if not bpy.app.background or bpy.data.filepath:
         raise RuntimeError("Use a new background process with --factory-startup and no input")
-    out.mkdir(parents=True, exist_ok=False)
+    if out.exists():
+        raise FileExistsError(out)
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    surfaces = load_surfaces(maps) if maps is not None else None
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 24
@@ -337,11 +527,20 @@ def build(out, seed):
     sky = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
     sky.inputs[0].default_value = (.33, .45, .69, 1)
     scene["garden_seed"] = seed
-    parts = garden(seed)
+    parts = garden(seed, surfaces)
     lighting(parts, seed)
+    scene["garden_look"] = look
+    if look == "sunbreak":
+        scene.view_settings.view_transform = "AgX"
+        scene.view_settings.look = "AgX - Medium High Contrast"
+        scene.view_settings.exposure = .48
+        sky.inputs[0].default_value = (.32, .43, .71, 1)
+        sun = bpy.data.lights["Sun"]
+        sun.energy, sun.color = 10, (1, .81, .6)
     aim("Portrait", (0, -3.55, 1.38), (0, 0, .81), 62, 1.5)
     scene.camera = aim("Street", (-2.36, -4.24, 3.63), (0, -.24, .43), 48, 5)
     bpy.context.view_layer.update()
+    out.mkdir(parents=True, exist_ok=False)
     if "FINISHED" not in bpy.ops.wm.save_as_mainfile(filepath=str(out/"garden.blend")):
         raise RuntimeError("Could not save the scene")
 
@@ -350,5 +549,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=27)
+    parser.add_argument("--maps", type=Path, help="Local directory of the nine Poly Haven maps")
+    parser.add_argument("--look", choices=("neutral", "sunbreak"), default="neutral")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    build(args.out.resolve(), args.seed)
+    build(args.out.resolve(), args.seed, args.maps.resolve() if args.maps else None, args.look)

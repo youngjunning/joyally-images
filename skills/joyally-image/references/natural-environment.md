@@ -19,7 +19,29 @@ set -eu
   -o //portrait- -f 1
 ```
 
-检查 `garden.blend`、`street-0001.png` 和 `portrait-0001.png`。前者保存两台相机、程序化材质、88 株花和路缘构件。种子控制分布与几何变体，稳定的植株编号控制局部姿态。默认机位和光照围绕种子 27 调整，改种子后要重看遮挡。本例表达一种花丛造型，物种、真实工程尺寸和重力形变未做科学标定。
+检查 `garden.blend`、`street-0001.png` 和 `portrait-0001.png`。工程保存两台相机、88 株地栽花、桶内 12 枝切花与街景构件。白花围绕生长点成簇散布，种子控制分布与几何变体，植株编号控制局部姿态。默认机位和光照围绕种子 27 调整，改种子后要重看遮挡。示例没有对物种、工程尺寸和重力形变做科学标定。
+
+## 加入表面细节和光色
+
+不传 `--maps` 时使用程序化材质。需要真实路面细节时，从下列原始页面选择 2K JPG 的 diffuse、roughness、displacement 三类贴图，放入同一个目录。示例按 [Poly Haven 资产许可](https://polyhaven.com/license) 使用 CC0 素材。脚本只读取本地文件，文件名不能证明来源，替换资产时另核许可。
+
+| 表面 | 资产与文件名前缀 | 每次平铺的宽度 |
+| --- | --- | --- |
+| 路缘、铺地 | [cracked_concrete](https://polyhaven.com/a/cracked_concrete) | 2 m |
+| 路面 | [asphalt_02](https://polyhaven.com/a/asphalt_02) | 3 m |
+| 土层 | [forest_ground_04](https://polyhaven.com/a/forest_ground_04) | 3.15 m |
+
+每组文件名为前缀加 `_diff_2k.jpg`、`_rough_2k.jpg`、`_disp_2k.jpg`。从全新目录生成，例如：
+
+```sh
+"$BLENDER" -b --factory-startup --python-exit-code 1 \
+  -P scripts/blender_garden.py -- --out "$OUT-scanned" --seed 27 \
+  --maps "$MAPS" --look sunbreak
+```
+
+三组必须齐全。缺图时按报错补齐，或明确去掉 `--maps` 后生成程序化版本。颜色按 sRGB，粗糙度和高度按 Non-Color。高度只进 Bump，不改变几何轮廓。静态街景沿世界坐标投影，移动构件前应改用局部坐标或烘焙 UV 以免纹理滑动。9 张图随工程打包，交接前移开原贴图目录，再开工程检查材质。
+
+`--look neutral` 保留默认光色。`--look sunbreak` 使用 AgX 中高对比、略暖的直射光和冷色天空补光。对比时固定机位、种子与贴图单独切换光色，查看白花高光和背景暗部是否还有细节。已在 Blender 里渲染观感时，下游勿重复套用同一变换。
 
 ## 按镜头调整
 
@@ -39,14 +61,20 @@ set -eu
 ```python
 from blender_garden import kit, plant
 parts = kit(seed=27)
-controls = plant(parts, index=120, origin=(0, 0, 0), height=.72)
+controls = plant(parts, index=120, origin=(0, 0, 0), height=.72, form="bell")
 ```
+
+`form` 任选 `cornflower`（双层蓝花）、`bell`（钟形花）、`bud`（花苞）、`daisy`（白色雏菊形）或 `spray`（分枝白花）。不传时沿用原来的 `white` 参数。已建植株可读 `Flower.{i}["form"]`。这些是静态形态变体，不包含花苞开放的时间动画。
 
 若视频技能已提供 `breeze.py`，在动画副本中把其实际脚本目录加入模块路径，再执行下面的交接。已有场景用 `[bpy.data.objects[f"Stem.{i}.{j}"] for j in range(4)]` 取得第 i 株的控制点。花头为 `Flower.{i}`，树影控制点为 `Shade.0` 至 `Shade.8`。不要给共享网格重复写关键帧。
 
 ```python
+import bpy
 from breeze import bake_breeze
-bake_breeze(controls, controls[0].location.x, 120, 96, strength=.8)
+bpy.context.view_layer.update()
+bake_breeze(controls, controls[0].matrix_world.translation.x, 120, 96, strength=.8)
 ```
+
+地栽编号 0–87。切花编号 88–99，以 `Flower pail` 为父对象。桶内用较弱的风，按根部世界坐标计算相位，抽查花茎和桶口的间隙。桶、提梁和落叶保持静止。
 
 从第 1 帧至第 96 帧交付一个周期，另取第 97 帧与首帧比对。回读根与梢端、接缝速度、遮挡和投影。程序化示例未求解碰撞，不能用通过脚本检查代替近景验收。
