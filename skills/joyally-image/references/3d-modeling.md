@@ -4,6 +4,8 @@ Use for actual geometry: props, environment assets, character meshes or model re
 
 ## Production choices
 
+For editable plants, ground materials and roadside assets, follow [natural environment assets](natural-environment.md). Use the bundled example for a scale and lighting check, then adapt the asset kit to the target camera.
+
 Start with the consuming runtime and camera distance. Record units, orientation, pivot, required editable source, exchange format, material pipeline, deformation needs and device budget. Set polygon, texture and draw-call budgets from the actual consumer; a close-up face and a distant prop have different needs. Use a representative runtime measurement rather than a universal polygon limit.
 
 | Asset/problem | Prefer | Check before committing detail |

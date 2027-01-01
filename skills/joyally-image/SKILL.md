@@ -1,6 +1,6 @@
 ---
 name: joyally-image
-description: 查找并核对图像许可，生成、编辑和处理图像、漫画、文章配图、图标源图、角色与真实 3D 资产。按需为结构化图示交付独立位图素材。
+description: 查找并核对图像许可，生成、编辑和处理图像、漫画、文章配图、图标源图、角色与真实 3D 资产，包括 Blender 植物、自然环境和街景材质。按需为结构化图示交付独立位图素材。
 metadata:
   author: 杨俊宁
   email: luozhu2021@gmail.com
@@ -10,7 +10,9 @@ metadata:
 
 Image production and processing skill. Deterministic transforms run locally without an image API. Generative routes prefer [apiyi](https://api.apiyi.com/register/?aff_code=ijv5) with GPT Image 2.6 (`gpt-image-2.6-sunburst`, `quality=high`) and fall back to an available host-native image capability when APIYI is unavailable.
 
-**Real 3D character branch:** when the deliverable requires actual 3D geometry, VRM/GLB, a skeletal rig or facial blendshapes, read [3D character production](references/3d-character.md) before image generation. This branch delivers inspectable geometry and bindings through an available modeling runtime or 3D provider. APIYI and host image generation produce reference art only; a 3D-looking PNG is not a model. The branch owns character assets and deformation checks; `joyally-video` owns the spoken performance, shot and final video, with `joyally-voice` supplying speech and timing.
+**Real 3D assets:** use [3D modeling](references/3d-modeling.md) for geometry, materials, props and environments. For plants, garden beds or roadside details, see [natural environment assets](references/natural-environment.md) for a standalone Blender asset kit, two inspection cameras and the handoff to `joyally-video`. A GLB request alone does not imply character rigging. Use image generation for reference art only when the deliverable requires geometry.
+
+**Real 3D character branch:** for a character model, VRM, body rig or facial blendshapes, read [3D character production](references/3d-character.md). This branch owns character assets and deformation checks. `joyally-video` owns the spoken performance, shot and final video, with `joyally-voice` supplying speech and timing.
 
 **Live2D artwork branch:** for Live2D layer separation, expression repair, identity drift after assembly or PSD packaging, read [identity-preserving layered artwork](references/live2d-art.md). Preserve the approved drawing and shared layer coordinates; hand verified artwork to `joyally-avatar` for Cubism binding and spoken performance. “Virtual presenter” alone does not select the 3D branch.
 
@@ -131,7 +133,8 @@ Pick one type reference per asset. A coordinated article set first loads its sha
 | Request | Load |
 |---|---|
 | **Find reusable images for a defined use** | [Free image sourcing](references/free-image-sourcing.md); confirm the original asset page, license and attribution. Sourcing does not require image API setup. |
-| **Actual 3D character, VRM/GLB, body rig or facial blendshapes** | `references/3d-character.md`; establish actual model/runtime availability before generating reference art |
+| **Actual 3D character, VRM, body rig or facial blendshapes** | `references/3d-character.md`; establish actual model/runtime availability before generating reference art |
+| **Editable plants, roadside gardens or natural environment materials** | [Natural environment assets](references/natural-environment.md) for thin surfaces, ground contact and reusable Blender controls |
 | **Live2D layered artwork, expression patches or PSD import repair** | `references/live2d-art.md`; lock likeness and layer coordinates before Cubism binding |
 | **3D prop, environment asset, editable mesh, topology/UV/material repair or model export** | `references/3d-modeling.md`; use a modeling runtime or 3D provider, not a raster-image substitute |
 | **Existing PNG/JPEG/WebP format conversion, explicit resize/crop, compression, metadata inspection/removal, or alpha inspection** | `references/post-process.md`; local-only, no image API setup |

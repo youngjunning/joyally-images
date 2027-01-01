@@ -10,6 +10,8 @@ It can work independently or cooperate with Joyally Writing and Joyally Design. 
 
 [English](#) · [中文](README.zh-CN.md)
 
+For editable 3D plants, street props and procedural materials, see the [Blender environment kit](references/natural-environment.md). The example runs locally in Blender without image API credentials.
+
 ---
 
 ## What It Does

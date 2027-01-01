@@ -10,6 +10,8 @@
 
 [English](README.md) · [中文](#)
 
+制作可编辑的三维花草、街景道具与程序化材质时，见 [Blender 自然环境资产](references/natural-environment.md)。示例在本机 Blender 中运行，无需图像 API 凭证。
+
 ---
 
 ## 能做什么

@@ -20,6 +20,8 @@ npx skills add youngjunning/joyally-images --skill joyally-image
 
 ## 协作
 
+制作真实三维植物与街景时，从 [Blender 自然环境资产](skills/joyally-image/references/natural-environment.md) 开始。可独立生成带近景和街景机位的可编辑花坛，按需将分段控制点交给视频技能。
+
 架构图由 Diagrams 负责节点和连线。需要插画时，Image 提供独立的无字素材层。调用链旁的耗时图由 Charts 根据实测数据交付。扩展图标由 Icons 负责工具栏尺寸和产品接入，需要绘制或调整源图时交给 Image。混合交付按 [协作约定](docs/collaboration.md) 确认主导技能、依赖和验收。
 
 [Joyally Design](https://github.com/youngjunning/joyally-design) 提供整体布局、品牌和视觉设计。[Joyally Theme](https://github.com/youngjunning/joyally-skills/tree/main/skills/design/joyally-theme) 提供整套产品主题。[Joyally Image 官网](https://images.youngjunning.com/) 提供图像制作和架构图指南。
