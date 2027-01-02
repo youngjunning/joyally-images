@@ -1,5 +1,7 @@
 # Joyally Images
 
+[独立版本与更新记录](CHANGELOG.md) · [统一技能目录](https://github.com/youngjunning/joyally-skills)
+
 这里维护五个可独立安装的技能。Image 和 3D 制作视觉资产，Diagrams 和 Charts 负责信息可视化。Icons 在专业目录中归 Design，安装来源仍是本仓。按成果选择入口，不必先调用 Image。
 
 例如展示服务延迟时，画请求经过哪些节点用 Diagrams，比较各节点延迟用 Charts。制作可操作的整页仪表盘由 [Joyally Design](https://github.com/youngjunning/joyally-design) 统筹，Charts 验收其中的数据图。浏览器工具栏图标由 Icons 验收，缺少透明源图时再找 Image。
